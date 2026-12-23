@@ -35,6 +35,12 @@ FACE = env("FACE", "binary_sensor.office_glados_base_glados_sees_face")
 HEARD = env("HEARD", "sensor.office_glados_eye_heard")
 SKIP_REPLY = env("SKIP_REPLY", "switch.office_glados_eye_skip_next_reply")
 
+# Switches the privacy mode flips (and puts back afterwards).
+MUTE_WAKE = env("MUTE_WAKE", "switch.office_glados_eye_mute_wake_word")
+FOLLOW_UP = env("FOLLOW_UP", "switch.office_glados_eye_follow_up_listening")
+TRACKING = env("TRACKING", "switch.office_glados_base_glados_face_tracking")
+REST_NOW = env("REST_NOW", "button.office_glados_base_glados_rest_now")
+
 # --- The house ---
 VORON = env("VORON")  # prefix of the Moonraker sensors, e.g. sensor.myprinter; empty = off
 # Who she greets: "Name=device_tracker.x,Other=device_tracker.y" (set in the stack).

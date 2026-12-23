@@ -45,7 +45,7 @@ class Routines:
         if st(new) == "on" and st(old) != "on":
             if self.busy() and self.body.routine == "test":
                 return
-            if self.busy() or not self.s.on("test_chamber"):
+            if self.busy() or not self.s.on("test_chamber") or self.body.private():
                 await self._test_switch(False)
                 return
             self.task = asyncio.create_task(self._test())
@@ -63,8 +63,13 @@ class Routines:
         await self.ha.call("input_boolean.turn_on" if on else "input_boolean.turn_off",
                            target={"entity_id": entity("test_running")}, quiet=True)
 
+    def cancel(self):
+        """Stop whatever routine is running (privacy mode)."""
+        if self.busy():
+            self.task.cancel()
+
     def sing(self):
-        if not self.busy():
+        if not self.busy() and not self.body.private():
             self.task = asyncio.create_task(self._sing())
 
     # ---------- test chamber ----------

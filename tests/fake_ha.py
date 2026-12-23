@@ -58,6 +58,11 @@ async def handle_call(domain, service, data, target):
         await set_state(eid, "on" if service == "turn_on" else "off", attrs)
     elif domain == "input_button":
         await set_state(eid, now())
+    elif domain == "media_player" and service == "volume_mute":
+        cur = STATES[eid]
+        await set_state(eid, cur["state"], {**cur.get("attributes", {}), "is_volume_muted": data["is_volume_muted"]})
+    elif domain == "media_player" and service == "media_stop":
+        await set_state(eid, "idle", STATES[eid].get("attributes"))
 
 
 async def ws_handler(request):
@@ -129,6 +134,10 @@ async def main():
         "binary_sensor.office_glados_base_glados_sees_face": "off",
         "sensor.office_glados_eye_heard": "",
         "switch.office_glados_eye_skip_next_reply": "off",
+        "switch.office_glados_eye_mute_wake_word": "off",
+        "switch.office_glados_eye_follow_up_listening": "on",
+        "switch.office_glados_base_glados_face_tracking": "on",
+        "button.office_glados_base_glados_rest_now": "unknown",
         "sensor.myprinter_current_print_state": "standby",
         "sensor.myprinter_filename": "",
         "sensor.myprinter_progress": "0",
@@ -240,6 +249,35 @@ async def main():
     await set_state("input_button.glados_mutter_now", now())
     await asyncio.sleep(3)
     check("mutter", any(s in sum(L.MUTTER.values(), []) for s in said()))
+
+    # Privacy mode.
+    await handle_call("input_boolean", "turn_on", {}, {"entity_id": "input_boolean.glados_privacy"})
+    await asyncio.sleep(1)
+    check("privacy mutes wake word", STATES["switch.office_glados_eye_mute_wake_word"]["state"] == "on")
+    check("privacy stops follow-up", STATES["switch.office_glados_eye_follow_up_listening"]["state"] == "off")
+    check("privacy stops tracking", STATES["switch.office_glados_base_glados_face_tracking"]["state"] == "off")
+    check("privacy mutes speaker", STATES["media_player.glados_base_glados_speakers"]["attributes"].get("is_volume_muted") is True)
+    check("privacy rests her", any(c[0] == "button.press" for c in CALLS))
+    n = len(said())
+    await set_state("binary_sensor.leak_sensor", "off"); await asyncio.sleep(0.2)
+    await set_state("binary_sensor.leak_sensor", "on")
+    await set_state("input_button.glados_mutter_now", now())
+    await handle_call("input_boolean", "turn_on", {}, {"entity_id": "input_boolean.glados_test_running"})
+    await asyncio.sleep(3)
+    check("privacy: silent", len(said()) == n)
+    check("privacy: no test", STATES["input_boolean.glados_test_running"]["state"] == "off")
+    # Base reboots and comes back with tracking on.
+    await set_state("switch.office_glados_base_glados_face_tracking", "unavailable")
+    await asyncio.sleep(0.2)
+    await set_state("switch.office_glados_base_glados_face_tracking", "on")
+    await asyncio.sleep(1)
+    check("privacy holds after reboot", STATES["switch.office_glados_base_glados_face_tracking"]["state"] == "off")
+    await handle_call("input_boolean", "turn_off", {}, {"entity_id": "input_boolean.glados_privacy"})
+    await asyncio.sleep(1)
+    check("privacy off restores wake word", STATES["switch.office_glados_eye_mute_wake_word"]["state"] == "off")
+    check("privacy off restores follow-up", STATES["switch.office_glados_eye_follow_up_listening"]["state"] == "on")
+    check("privacy off restores tracking", STATES["switch.office_glados_base_glados_face_tracking"]["state"] == "on")
+    check("privacy off unmutes", STATES["media_player.glados_base_glados_speakers"]["attributes"].get("is_volume_muted") is False)
 
     print("\nShe said:")
     for s in said():

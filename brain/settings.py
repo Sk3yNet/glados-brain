@@ -14,6 +14,8 @@ log = logging.getLogger("settings")
 
 # key -> (domain, name, extra config). The entity id is <domain>.glados_<key>.
 HELPERS: dict[str, tuple[str, str, dict]] = {
+    # Master off switch: no listening, speaking, moving or personality at all.
+    "privacy": ("input_boolean", "GLaDOS Privacy mode", {"icon": "mdi:eye-off", "initial": False}),
     # One switch per feature.
     "print_supervisor": ("input_boolean", "GLaDOS Print supervisor", {"icon": "mdi:printer-3d-nozzle-alert", "initial": True}),
     "announcements": ("input_boolean", "GLaDOS Announcements", {"icon": "mdi:bullhorn", "initial": True}),

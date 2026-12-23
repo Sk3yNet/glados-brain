@@ -25,6 +25,10 @@ class Body:
         self._saved: tuple[bool, int, bool] | None = None
 
     # ---------- rules ----------
+    def private(self) -> bool:
+        """Privacy mode: she does nothing at all on her own."""
+        return self.s.on("privacy")
+
     def now(self) -> datetime:
         return datetime.now(self.tz)
 
@@ -38,7 +42,7 @@ class Body:
 
     def may_chat(self) -> bool:
         """Spontaneous remarks: not in quiet hours, not during a routine."""
-        return not self.quiet() and self.routine is None and self.ha.available(C.SPEAKER)
+        return not self.private() and not self.quiet() and self.routine is None and self.ha.available(C.SPEAKER)
 
     def eye_busy(self) -> bool:
         return self.ha.state(C.SATELLITE) not in (None, "idle", "unavailable", "unknown")
@@ -50,7 +54,12 @@ class Body:
     async def say(self, text: str) -> None:
         """Speak through the base speaker. Lines queue up and never overlap,
         and she waits for any conversation with the eye to finish first."""
+        if self.private():
+            log.info("Privacy mode, not saying: %s", text)
+            return
         async with self._speech:
+            if self.private():
+                return
             log.info("Says: %s", text)
             await self.ha.wait_for(lambda: not self.eye_busy(), 30)
             await self.ha.wait_for(lambda: not self.speaker_busy(), 60)
@@ -64,6 +73,8 @@ class Body:
 
     # ---------- movement ----------
     async def servo(self, entity_id: str, value: float) -> None:
+        if self.private():
+            return
         await self.ha.call("number.set_value", {"value": round(max(-100, min(100, value)))},
                            {"entity_id": entity_id}, quiet=True)
 
@@ -72,6 +83,8 @@ class Body:
 
     # ---------- lights ----------
     async def lamp(self, pct: int) -> None:
+        if self.private():
+            return
         if pct > 0:
             await self.ha.call("light.turn_on", {"brightness_pct": pct, "transition": 0.3},
                                {"entity_id": C.LAMP}, quiet=True)
@@ -79,6 +92,8 @@ class Body:
             await self.ha.call("light.turn_off", {}, {"entity_id": C.LAMP}, quiet=True)
 
     async def rope(self, on: bool) -> None:
+        if self.private():
+            return
         await self.ha.call("light.turn_on" if on else "light.turn_off", {},
                            {"entity_id": C.ROPE}, quiet=True)
 
@@ -91,5 +106,10 @@ class Body:
             return
         lamp_on, pct, rope_on = self._saved
         self._saved = None
-        await self.lamp(pct if lamp_on else 0)
-        await self.rope(rope_on)
+        # Putting her lights back is allowed even in privacy mode.
+        if lamp_on:
+            await self.ha.call("light.turn_on", {"brightness_pct": pct}, {"entity_id": C.LAMP}, quiet=True)
+        else:
+            await self.ha.call("light.turn_off", {}, {"entity_id": C.LAMP}, quiet=True)
+        await self.ha.call("light.turn_on" if rope_on else "light.turn_off", {},
+                           {"entity_id": C.ROPE}, quiet=True)

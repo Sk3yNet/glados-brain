@@ -17,6 +17,7 @@ only through Home Assistant, so changing her never needs a firmware build.
 | Moods | `input_boolean.glados_moods`, `input_select.glados_mood` | Auto by time of day: movement speed, lamp brightness, what she mutters |
 | Idle mutterings | `input_boolean.glados_idle_mutterings` | Rare glance + remark when someone's in view |
 | Sings Still Alive | `input_boolean.glados_sings_still_alive` | Plays your own audio file (`input_text.glados_still_alive_media`) while she sways and the lights pulse |
+| Privacy mode | `input_boolean.glados_privacy` | Master off: mutes her wake word and speaker, stops follow-up listening and face tracking, rests her, and the brain does nothing. Holds through reboots; turning it off restores everything |
 | Quiet hours | `input_boolean.glados_quiet_hours` + start/end numbers | Silences everything she says on her own except the water alert |
 
 The brain creates these helpers in Home Assistant on first start.
