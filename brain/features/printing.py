@@ -126,9 +126,11 @@ class PrintSupervisor:
         if not ok:
             errs = re.findall(r'class="[^"]*(?:errorlist|alert)[^"]*"[^>]*>(.*?)</', body, re.S)
             errs = [re.sub(r"<[^>]+>|\s+", " ", e).strip() for e in errs if e.strip()]
-            log.warning("Obico login details: login page %s, csrf %s, post %s -> %s, cookies %s, form says %s",
+            pw = C.OBICO_PASSWORD
+            log.warning("Obico login details: login page %s, csrf %s, post %s -> %s, cookies %s, form says %s, "
+                        "password as received is %d characters with %d single quotes",
                         got, "found" if csrf else "MISSING", status, final,
-                        sorted(c.key for c in jar), errs[:3] or "nothing")
+                        sorted(c.key for c in jar), errs[:3] or "nothing", len(pw), pw.count("'"))
             raise PermissionError("Obico login failed: check OBICO_EMAIL / OBICO_PASSWORD")
         log.info("Logged in to Obico at %s", C.OBICO_URL)
 
