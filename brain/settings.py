@@ -62,6 +62,10 @@ def entity(key: str) -> str:
     return f"{HELPERS[key][0]}.glados_{key}"
 
 
+STRAY = [("input_boolean", "glados_privacy_mode_2"), ("input_boolean", "glados_privacy_mode_3"),
+         ("input_boolean", "glados_privacy_mode_4"), ("input_boolean", "glados_privacy_mode_5")]
+
+
 def slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
 
@@ -80,6 +84,14 @@ class Settings:
             except Exception as e:
                 log.warning("Can't list %s helpers (is HA_TOKEN an admin's?): %s", domain, e)
                 by_domain[domain] = None
+        # Copies an older brain made by mistake (its id didn't match the name).
+        for domain, hid in STRAY:
+            if hid in (by_domain.get(domain) or ()):
+                try:
+                    await self.ha.command({"type": f"{domain}/delete", f"{domain}_id": hid})
+                    log.info("Removed duplicate helper %s.%s", domain, hid)
+                except Exception as e:
+                    log.warning("Couldn't remove duplicate %s.%s: %s", domain, hid, e)
         for key, (domain, name, extra) in HELPERS.items():
             have = by_domain.get(domain)
             # HA makes the id from the name, so check that too: a mismatch would
