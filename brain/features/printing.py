@@ -111,12 +111,24 @@ class PrintSupervisor:
         url = f"{C.OBICO_URL}/accounts/login/"
         async with http.get(url) as r:
             page = await r.text()
-        m = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', page)
+            got = r.status
+        m = (re.search(r'name="csrfmiddlewaretoken"\s+value="([^"]+)"', page)
+             or re.search(r'value="([^"]+)"\s+name="csrfmiddlewaretoken"', page))
         csrf = m.group(1) if m else next((c.value for c in jar if c.key == "csrftoken"), "")
-        data = {"login": C.OBICO_EMAIL, "password": C.OBICO_PASSWORD, "csrfmiddlewaretoken": csrf}
-        async with http.post(url, data=data, headers={"Referer": url}) as r:
-            await r.read()
-        if not any(c.key == "sessionid" for c in jar):
+        data = {"login": C.OBICO_EMAIL, "email": C.OBICO_EMAIL, "password": C.OBICO_PASSWORD,
+                "csrfmiddlewaretoken": csrf}
+        headers = {"Referer": url, "Origin": C.OBICO_URL, "X-CSRFToken": csrf}
+        async with http.post(url, data=data, headers=headers) as r:
+            body = await r.text()
+            status, final = r.status, str(r.url)
+        async with http.get(f"{C.OBICO_URL}/api/v1/printers/", headers={"Accept": "application/json"}) as r:
+            ok = r.status == 200 and "json" in r.headers.get("Content-Type", "")
+        if not ok:
+            errs = re.findall(r'class="[^"]*(?:errorlist|alert)[^"]*"[^>]*>(.*?)</', body, re.S)
+            errs = [re.sub(r"<[^>]+>|\s+", " ", e).strip() for e in errs if e.strip()]
+            log.warning("Obico login details: login page %s, csrf %s, post %s -> %s, cookies %s, form says %s",
+                        got, "found" if csrf else "MISSING", status, final,
+                        sorted(c.key for c in jar), errs[:3] or "nothing")
             raise PermissionError("Obico login failed: check OBICO_EMAIL / OBICO_PASSWORD")
         log.info("Logged in to Obico at %s", C.OBICO_URL)
 
