@@ -40,3 +40,26 @@ On the eye: a `Heard` text sensor (the transcript, published on each STT end)
 and a `Skip next reply` switch the brain turns on to drop her normal Assist
 answer when a voice trigger starts a routine. On the base: a `GLaDOS Move
 Speed` number used by moods.
+
+## Vision: face tracking and recognition (`vision/`)
+
+A second, CPU-only service (its own image, `ghcr.io/sk3ynet/glados-vision`, and
+its own stack, `vision/docker-compose.yml`). Every frame it pulls a snapshot
+from the eye, finds faces (OpenCV YuNet) and sends the biggest one's position
+to the base over UDP for tracking, with or without Home Assistant. With
+`HA_URL`/`HA_TOKEN` set it also recognizes the people she has learned
+(OpenCV SFace) and publishes:
+
+| Entity | What |
+|---|---|
+| `input_boolean.glados_face_recognition` | Recognition on/off. Off = tracking only |
+| `sensor.glados_sees` | `Joe`, `Joe, Kelly`, `stranger`, `nobody`, or `off`. Attributes: `people`, `strangers`, `faces`, `known_faces`, `last_seen` |
+| event `glados_person_seen` | `{name, stranger, away_minutes}` when someone comes into view after `AWAY_MINUTES` (default 10) out of view; `name` is `stranger` for an unknown face |
+| `input_text.glados_face_name` + `input_button.glados_face_learn` / `glados_face_forget` | Teach or forget a face: type the name, stand alone in front of her, press Learn and turn your head slowly for ~20 s |
+| `sensor.glados_face_learning` | Learning progress and hints |
+| `input_number.glados_face_match_threshold` | How sure she must be to call a name (default 0.42; raise it if she mixes people up) |
+
+Privacy mode (`input_boolean.glados_privacy`) stops it looking at all.
+Face crops and fingerprints are kept in the stack's `glados_vision_data`
+volume on the server; logs say only "known"/"unknown". Test:
+`MODEL_DIR=models python -m tests.fake_vision a.jpg b.jpg` (two face photos).

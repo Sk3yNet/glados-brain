@@ -16,6 +16,7 @@ STATES: dict[str, dict] = {}
 CLIENTS: list[web.WebSocketResponse] = []
 CALLS: list[tuple[str, dict]] = []
 HELPERS: dict[str, list[dict]] = {}
+EVENTS: list[tuple[str, dict]] = []
 
 
 def now():
@@ -84,6 +85,8 @@ async def ws_handler(request):
             ws._sub = mid
         elif t == "get_states":
             res = list(STATES.values())
+        elif t == "fire_event":
+            EVENTS.append((m["event_type"], m.get("event_data", {})))
         elif t == "call_service":
             await handle_call(m["domain"], m["service"], m.get("service_data", {}), m.get("target"))
         elif t.endswith("/list"):

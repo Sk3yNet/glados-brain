@@ -1,0 +1,4 @@
+# Pinned to builds that run on CPUs without AVX (the Proxmox host's X5675).
+numpy==1.26.4
+opencv-python-headless==4.10.0.84
+aiohttp==3.14.5

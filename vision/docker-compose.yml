@@ -1,0 +1,40 @@
+# GLaDOS vision: face tracking (UDP to glados-base) + face recognition
+# (who she sees, published to Home Assistant).
+#
+# Portainer: Stacks > Add stack > Repository, this repo, branch main, compose
+# path vision/docker-compose.yml, GitOps updates on (polling 5m). Set the
+# values below under "Environment variables". GitHub Actions builds the image
+# (.github/workflows/vision.yml) and writes its tag here, so each new build
+# changes this file and Portainer redeploys.
+#
+# Face photos and face data stay in the glados_vision_data volume on this
+# server. Nothing about who she knows goes into this repo.
+name: glados-vision
+
+services:
+  glados-vision:
+    image: ghcr.io/sk3ynet/glados-vision:latest
+    pull_policy: always
+    container_name: glados-vision
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-America/New_York}
+      # The eye's camera snapshot, e.g. http://<eye ip>:8081/
+      EYE_SNAPSHOT_URL: ${EYE_SNAPSHOT_URL}
+      # glados-base's IP and the token it expects (secret glados_vision_token).
+      BASE_HOST: ${BASE_HOST}
+      BASE_PORT: ${BASE_PORT:-18512}
+      GLADOS_VISION_TOKEN: ${GLADOS_VISION_TOKEN}
+      # Same as the glados-brain stack (an admin's long-lived token). Leave
+      # empty for tracking only.
+      HA_URL: ${HA_URL:-}
+      HA_TOKEN: ${HA_TOKEN:-}
+      FPS: ${FPS:-4}
+      SCORE_THRESHOLD: ${SCORE_THRESHOLD:-0.7}
+      # Minutes out of view before seeing someone again counts as an arrival.
+      AWAY_MINUTES: ${AWAY_MINUTES:-10}
+    volumes:
+      - glados_vision_data:/data
+
+volumes:
+  glados_vision_data:
