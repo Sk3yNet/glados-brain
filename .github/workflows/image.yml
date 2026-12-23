@@ -4,7 +4,7 @@ name: image
 on:
   push:
     branches: [main]
-    paths-ignore: [docker-compose.yml]
+    paths-ignore: [docker-compose.yml, "vision/**"]
   workflow_dispatch:
 permissions:
   contents: write

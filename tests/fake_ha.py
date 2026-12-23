@@ -35,6 +35,11 @@ async def set_state(eid, state, attrs=None):
             pass
 
 
+async def fire(event_type, data):
+    for ws in list(CLIENTS):
+        await ws.send_json({"id": ws._sub, "type": "event", "event": {"event_type": event_type, "data": data}})
+
+
 async def play(eid, secs):
     await set_state(eid, "playing")
     await asyncio.sleep(secs)
@@ -256,6 +261,41 @@ async def main():
     await set_state("input_button.glados_mutter_now", now())
     await asyncio.sleep(3)
     check("mutter", any(s in sum(L.MUTTER.values(), []) for s in said()))
+
+    # Face greetings.
+    STATES["sensor.glados_sees"] = {"entity_id": "sensor.glados_sees", "state": "nobody", "attributes": {}}
+    n = len(said())
+    await fire("glados_person_seen", {"name": "Alice", "stranger": False, "away_minutes": None})
+    await asyncio.sleep(1)
+    check("first meeting by name", any("Alice" in s for s in said()[n:]) and any(s.format(name="Alice") in said()[n:] for s in L.MEET_FIRST))
+    n = len(said())
+    await fire("glados_person_seen", {"name": "Alice", "stranger": False, "away_minutes": 15})
+    await asyncio.sleep(1)
+    check("no greeting after a short absence", len(said()) == n)
+    await fire("glados_person_seen", {"name": "Alice", "stranger": False, "away_minutes": 125})
+    await asyncio.sleep(1)
+    check("seen again with time", any("Alice" in s and "2 hours and 5 minutes" in s for s in said()[n:]))
+    n = len(said())
+    await fire("glados_person_seen", {"name": "stranger", "stranger": True, "away_minutes": None})
+    await asyncio.sleep(1)
+    check("stranger is a test subject", any(s in L.STRANGER for s in said()[n:]))
+    # Bob comes home: the greeting waits for Bob's own face.
+    await set_state("device_tracker.bob_phone", "not_home")
+    await asyncio.sleep(0.3)
+    import json as _j
+    p = "/tmp/brain-data/left_home.json"
+    d = _j.load(open(p)); d["Bob"] -= 3600; _j.dump(d, open(p, "w"))
+    await set_state("device_tracker.bob_phone", "home")
+    await asyncio.sleep(0.5)
+    n = len(said())
+    await set_state("binary_sensor.office_glados_base_glados_sees_face", "on")
+    await asyncio.sleep(1)
+    check("arrival waits for the right face", len(said()) == n)
+    await fire("glados_person_seen", {"name": "Bob", "stranger": False, "away_minutes": 60})
+    await asyncio.sleep(1)
+    check("arrival greeting on Bob's face", any("Bob" in s for s in said()[n:]))
+    await set_state("binary_sensor.office_glados_base_glados_sees_face", "off")
+    STATES.pop("sensor.glados_sees")
 
     # Voice matches her pipeline.
     speaks = [c for c in CALLS if c[0] == "tts.speak"]

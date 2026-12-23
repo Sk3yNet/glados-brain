@@ -16,6 +16,7 @@ from . import config as C
 from .body import Body
 from .features.announce import Announcements
 from .features.arrival import Arrival
+from .features.faces import FaceGreetings
 from .features.moods import Moods
 from .features.printing import PrintSupervisor
 from .features.privacy import Privacy
@@ -65,7 +66,8 @@ async def main():
     body = Body(ha, settings)
     printing = PrintSupervisor(ha, body, settings)
     Announcements(ha, body, settings)
-    Arrival(ha, body, settings)
+    arrival = Arrival(ha, body, settings)
+    FaceGreetings(ha, body, settings, arrival)
     routines = Routines(ha, body, settings)
     moods = Moods(ha, body, settings)
     timer = ReluctantTimer(ha, body, settings)

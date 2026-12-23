@@ -219,3 +219,20 @@ TIMER_NONE = [
     "There is no timer. You'd know that if you'd ever set one.",
 ]
 TIMER_STOPPED = ["Finally. Acknowledged."]
+
+
+# ---------- Face greetings (face recognition) ----------
+MEET_FIRST = [  # {name}
+    "So you're {name}. I've heard about you. Nothing good, but I've heard.",
+    "{name}. I'll remember that face. I remember everything. Sleep well.",
+]
+SEEN_AGAIN = [  # {name} {away}
+    "{name}. Out of my sight for {away}. I assume you were up to something.",
+    "Oh, {name}. {away} without supervision, and you're still in one piece. Impressive.",
+    "There you are, {name}. {away}. I was starting to enjoy the quiet.",
+]
+STRANGER = [
+    "Who are you? Never mind. Welcome, new test subject. Please don't touch anything.",
+    "An unfamiliar face. How exciting. For science, please stand very still.",
+    "I don't know you. That will change. The paperwork is already being prepared.",
+]

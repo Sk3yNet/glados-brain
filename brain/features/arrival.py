@@ -84,18 +84,28 @@ class Arrival:
         if self._wait is None or self._wait.done():
             self._wait = asyncio.create_task(self._fallback())
 
+    def recognising(self) -> bool:
+        """Face recognition is running, so greet people when *they* are seen."""
+        return self.ha.state(C.SEES) not in (None, "unavailable", "unknown", "off")
+
     async def on_face(self, eid, old, new):
-        if st(new) == "on" and self.pending:
+        if st(new) == "on" and self.pending and not self.recognising():
             await self.greet(saw_face=True)
+
+    def pending_name(self, name: str) -> str | None:
+        return next((n for n in self.pending if n.lower() == (name or "").lower()), None)
 
     async def _fallback(self):
         await asyncio.sleep(self.s.num("arrival_greeting_wait") * 60)
         if self.pending:
             await self.greet(saw_face=False)
 
-    async def greet(self, saw_face: bool):
-        who, self.pending = self.pending, {}
-        if self._wait and self._wait is not asyncio.current_task():
+    async def greet(self, saw_face: bool, only: str | None = None):
+        if only:
+            who = {only: self.pending.pop(only)}
+        else:
+            who, self.pending = self.pending, {}
+        if self._wait and self._wait is not asyncio.current_task() and not self.pending:
             self._wait.cancel()
         if not who or not self.s.on("arrival_greeting") or not self.body.may_chat():
             return

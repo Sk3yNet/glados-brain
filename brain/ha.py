@@ -27,6 +27,7 @@ class HomeAssistant:
         self._ws: aiohttp.ClientWebSocketResponse | None = None
         self._session: aiohttp.ClientSession | None = None
         self._listeners: list[tuple[Callable[[str], bool], Listener]] = []
+        self._event_listeners: dict[str, list] = {}
         self._on_connect: list[Callable[[], Awaitable[None]]] = []
 
     # ---------- public API ----------
@@ -61,6 +62,10 @@ class HomeAssistant:
         else:
             fn = match
         self._listeners.append((fn, cb))
+
+    def listen_event(self, event_type: str, cb) -> None:
+        """cb(data) whenever Home Assistant fires event_type."""
+        self._event_listeners.setdefault(event_type, []).append(cb)
 
     def on_connect(self, cb: Callable[[], Awaitable[None]]) -> None:
         self._on_connect.append(cb)
@@ -138,6 +143,12 @@ class HomeAssistant:
                 await asyncio.sleep(backoff)
                 backoff = min(60, backoff * 2)
 
+    async def _safe_event(self, cb, data):
+        try:
+            await cb(data)
+        except Exception:
+            log.exception("event handler failed")
+
     async def _connect_once(self, session: aiohttp.ClientSession) -> None:
         ws_url = self.url.replace("http", "ws", 1) + "/api/websocket"
         async with session.ws_connect(ws_url, heartbeat=30, max_msg_size=64 * 1024 * 1024) as ws:
@@ -152,6 +163,8 @@ class HomeAssistant:
             reader = asyncio.create_task(self._read(ws))
             try:
                 await self.command({"type": "subscribe_events", "event_type": "state_changed"})
+                for et in self._event_listeners:
+                    await self.command({"type": "subscribe_events", "event_type": et})
                 states = await self.command({"type": "get_states"}, timeout=60)
                 self.states = {s["entity_id"]: s for s in states}
                 log.info("Connected to Home Assistant (%d entities)", len(self.states))
@@ -188,6 +201,10 @@ class HomeAssistant:
                     fut.set_exception(RuntimeError(str(msg.get("error"))))
         elif t == "event":
             ev = msg.get("event", {})
+            if ev.get("event_type") in self._event_listeners:
+                for cb in self._event_listeners[ev["event_type"]]:
+                    asyncio.create_task(self._safe_event(cb, ev.get("data") or {}))
+                return
             if ev.get("event_type") != "state_changed":
                 return
             d = ev.get("data", {})

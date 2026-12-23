@@ -24,6 +24,7 @@ HELPERS: dict[str, tuple[str, str, dict]] = {
     "moods": ("input_boolean", "GLaDOS Moods", {"icon": "mdi:emoticon-devil-outline", "initial": True}),
     "idle_mutterings": ("input_boolean", "GLaDOS Idle mutterings", {"icon": "mdi:comment-eye-outline", "initial": True}),
     "sings_still_alive": ("input_boolean", "GLaDOS Sings Still Alive", {"icon": "mdi:music-note", "initial": True}),
+    "face_greetings": ("input_boolean", "GLaDOS Face greetings", {"icon": "mdi:face-recognition", "initial": True}),
     "dramatic_shutdown": ("input_boolean", "GLaDOS Dramatic shutdown", {"icon": "mdi:drama-masks", "initial": True}),
     "reluctant_timer": ("input_boolean", "GLaDOS Reluctant timer", {"icon": "mdi:timer-alert-outline", "initial": True}),
     "quiet_hours": ("input_boolean", "GLaDOS Quiet hours", {"icon": "mdi:bell-sleep", "initial": True}),
@@ -40,6 +41,8 @@ HELPERS: dict[str, tuple[str, str, dict]] = {
     "front_door_direction": ("input_number", "GLaDOS Front door direction", {"min": -100, "max": 100, "step": 1, "initial": 0, "mode": "slider", "icon": "mdi:door"}),
     "arrival_minimum_away": ("input_number", "GLaDOS Arrival minimum away", {"min": 0, "max": 240, "step": 5, "initial": 15, "mode": "box", "unit_of_measurement": "min", "icon": "mdi:map-marker-distance"}),
     "arrival_greeting_wait": ("input_number", "GLaDOS Arrival greeting wait", {"min": 1, "max": 15, "step": 1, "initial": 3, "mode": "box", "unit_of_measurement": "min", "icon": "mdi:timer-outline"}),
+    # A known face that's been out of view at least this long gets a greeting.
+    "face_greeting_gap": ("input_number", "GLaDOS Face greeting gap", {"min": 10, "max": 720, "step": 5, "initial": 60, "mode": "box", "unit_of_measurement": "min", "icon": "mdi:account-clock"}),
     "door_left_open_after": ("input_number", "GLaDOS Door left open after", {"min": 1, "max": 60, "step": 1, "initial": 10, "mode": "box", "unit_of_measurement": "min", "icon": "mdi:door-open"}),
     # Put the song in HA's media folder (Media > Local media > Upload).
     "still_alive_media": ("input_text", "GLaDOS Still Alive media", {"min": 0, "max": 255, "mode": "text", "icon": "mdi:music-box",
