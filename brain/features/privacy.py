@@ -1,6 +1,6 @@
 """Privacy mode: one switch that makes her deaf, mute and still.
 
-While input_boolean.glados_privacy is on:
+While input_boolean.glados_privacy_mode is on:
 - the eye's wake word is muted and follow-up listening is off, so she hears nothing
 - her speaker is muted and anything playing is stopped
 - face tracking is off and she goes to her rest pose
@@ -34,12 +34,12 @@ class Privacy:
     def __init__(self, ha, body, settings, routines, timer):
         self.ha, self.body, self.s, self.routines, self.timer = ha, body, settings, routines, timer
         self.farewell = False  # her speaker may play while she says goodbye
-        ha.listen(entity("privacy"), self.on_switch)
+        ha.listen(entity("privacy_mode"), self.on_switch)
         ha.listen([*WANT, C.SPEAKER], self.on_device)
         ha.on_connect(self.on_connect)
 
     def active(self) -> bool:
-        return self.ha.state(entity("privacy")) == "on"
+        return self.ha.state(entity("privacy_mode")) == "on"
 
     # ---------- events ----------
     async def on_connect(self):
