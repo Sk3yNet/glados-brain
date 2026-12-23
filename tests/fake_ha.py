@@ -1,0 +1,254 @@
+"""A tiny fake Home Assistant (websocket + REST) for exercising the brain.
+
+Run: python -m tests.fake_ha  (from the repo root). It starts the fake,
+runs the brain against it, plays a few scenarios and prints what she did.
+"""
+
+import asyncio
+import json
+import os
+import sys
+from datetime import datetime, timezone
+
+from aiohttp import web
+
+STATES: dict[str, dict] = {}
+CLIENTS: list[web.WebSocketResponse] = []
+CALLS: list[tuple[str, dict]] = []
+HELPERS: dict[str, list[dict]] = {}
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+async def set_state(eid, state, attrs=None):
+    old = STATES.get(eid)
+    new = {"entity_id": eid, "state": str(state), "attributes": attrs if attrs is not None else (old or {}).get("attributes", {}),
+           "last_changed": now(), "last_updated": now()}
+    STATES[eid] = new
+    for ws in list(CLIENTS):
+        try:
+            await ws.send_json({"id": ws._sub, "type": "event", "event": {
+                "event_type": "state_changed", "data": {"entity_id": eid, "old_state": old, "new_state": new}}})
+        except Exception:
+            pass
+
+
+async def play(eid, secs):
+    await set_state(eid, "playing")
+    await asyncio.sleep(secs)
+    await set_state(eid, "idle")
+
+
+async def handle_call(domain, service, data, target):
+    eid = (target or {}).get("entity_id") or data.get("entity_id")
+    CALLS.append((f"{domain}.{service}", {**data, **({"target": eid} if eid else {})}))
+    if domain == "tts" and service == "speak":
+        asyncio.create_task(play(data["media_player_entity_id"], 0.3))
+    elif domain == "media_player" and service == "play_media":
+        if "missing" not in data["media_content_id"]:
+            asyncio.create_task(play(eid, 4))
+    elif domain == "number":
+        await set_state(eid, data["value"])
+    elif domain in ("light", "switch", "input_boolean"):
+        attrs = dict((STATES.get(eid) or {}).get("attributes", {}))
+        if "brightness_pct" in data:
+            attrs["brightness"] = round(data["brightness_pct"] * 255 / 100)
+        await set_state(eid, "on" if service == "turn_on" else "off", attrs)
+    elif domain == "input_button":
+        await set_state(eid, now())
+
+
+async def ws_handler(request):
+    ws = web.WebSocketResponse()
+    await ws.prepare(request)
+    await ws.send_json({"type": "auth_required"})
+    msg = await ws.receive_json()
+    if msg.get("access_token") != "test":
+        await ws.send_json({"type": "auth_invalid"})
+        return ws
+    await ws.send_json({"type": "auth_ok"})
+    ws._sub = None
+    CLIENTS.append(ws)
+    async for raw in ws:
+        m = json.loads(raw.data)
+        t, mid = m["type"], m["id"]
+        res = None
+        if t == "subscribe_events":
+            ws._sub = mid
+        elif t == "get_states":
+            res = list(STATES.values())
+        elif t == "call_service":
+            await handle_call(m["domain"], m["service"], m.get("service_data", {}), m.get("target"))
+        elif t.endswith("/list"):
+            res = HELPERS.get(t.split("/")[0], [])
+        elif t.endswith("/create"):
+            domain = t.split("/")[0]
+            hid = "glados_" + m["name"].lower().replace("glados ", "").replace(" ", "_")
+            HELPERS.setdefault(domain, []).append({"id": hid, **m})
+            init = m.get("initial")
+            if domain == "input_boolean":
+                init = "off"
+            elif domain == "input_select":
+                init = m["options"][0]
+            elif domain == "input_button":
+                init = "unknown"
+            await set_state(f"{domain}.{hid}", init, {"friendly_name": m["name"]})
+        await ws.send_json({"id": mid, "type": "result", "success": True, "result": res})
+    CLIENTS.remove(ws)
+    return ws
+
+
+async def rest_state(request):
+    body = await request.json()
+    await set_state(request.match_info["eid"], body["state"], body.get("attributes"))
+    return web.json_response({})
+
+
+def said():
+    return [c[1]["message"] for c in CALLS if c[0] == "tts.speak"]
+
+
+async def main():
+    app = web.Application()
+    app.router.add_get("/api/websocket", ws_handler)
+    app.router.add_post("/api/states/{eid}", rest_state)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "127.0.0.1", 18123).start()
+
+    base = {
+        "media_player.glados_base_glados_speakers": "idle",
+        "assist_satellite.glados_eye_assist_satellite": "idle",
+        "number.glados_base_glados_pan_servo_control": "0",
+        "number.glados_base_glados_nod_servo_control": "0",
+        "number.office_glados_base_glados_move_speed": "15",
+        "light.glados_base_glados_light": "on",
+        "light.glados_base_glados_rope": "off",
+        "binary_sensor.office_glados_base_glados_sees_face": "off",
+        "sensor.office_glados_eye_heard": "",
+        "switch.office_glados_eye_skip_next_reply": "off",
+        "sensor.myprinter_current_print_state": "standby",
+        "sensor.myprinter_filename": "",
+        "sensor.myprinter_progress": "0",
+        "device_tracker.alice_phone": "home",
+        "device_tracker.bob_phone": "home",
+        "binary_sensor.leak_sensor": "off",
+        "binary_sensor.glados_doorbell": "off",
+        "sensor.printer_black_ink": "20",
+    }
+    for k, v in base.items():
+        STATES[k] = {"entity_id": k, "state": v, "attributes": {"brightness": 128} if k.startswith("light.glados_base_glados_light") else {},
+                     "last_changed": now(), "last_updated": now()}
+
+    os.environ.update(HA_URL="http://127.0.0.1:18123", HA_TOKEN="test", DATA_DIR="/tmp/brain-data", PEOPLE="Alice=device_tracker.alice_phone,Bob=device_tracker.bob_phone", LOG_LEVEL="INFO", VORON="sensor.myprinter", WATER="binary_sensor.leak_sensor", INK="sensor.printer_black_ink,sensor.printer_color_ink", LAUNDRY="binary_sensor.glados_laundry", DOORBELL="binary_sensor.glados_doorbell", DOOR="binary_sensor.glados_door")
+    sys.path.insert(0, os.getcwd())
+    from brain import __main__ as brain_main
+    from brain import lines as L
+    # Force daytime so quiet hours don't silence the tests.
+    brain = asyncio.create_task(brain_main.main())
+    await asyncio.sleep(1.5)
+    ok = True
+
+    def check(name, cond):
+        nonlocal ok
+        ok &= bool(cond)
+        print(("PASS " if cond else "FAIL ") + name)
+
+    check("helpers created", "input_boolean.glados_print_supervisor" in STATES and STATES["input_boolean.glados_print_supervisor"]["state"] == "on")
+    check("test_running starts off", STATES["input_boolean.glados_test_running"]["state"] == "off")
+    # Quiet hours off for the rest of the test.
+    await handle_call("input_boolean", "turn_off", {}, {"entity_id": "input_boolean.glados_quiet_hours"})
+    await asyncio.sleep(0.2)
+    check("mood speed set on connect", any(c[0] == "number.set_value" and c[1]["target"].endswith("move_speed") for c in CALLS))
+
+    # Print supervisor: own part.
+    await set_state("sensor.myprinter_filename", "Plate 3 - White - head, arm, pivot back_plate_1.gcode")
+    await set_state("sensor.myprinter_current_print_state", "printing")
+    await asyncio.sleep(1)
+    check("print start (her head)", any("my new head" in s for s in said()))
+    await set_state("sensor.myprinter_progress", "51")
+    await asyncio.sleep(1)
+    check("halfway", any(s in L.PRINT_HALF for s in said()))
+    await set_state("sensor.myprinter_current_print_state", "unavailable")
+    await set_state("sensor.myprinter_current_print_state", "complete")
+    await asyncio.sleep(1)
+    check("complete (capitalised part)", any(s.startswith(("That's my new head", "My new head")) for s in said()))
+
+    # Switch off -> silent.
+    n = len(said())
+    await handle_call("input_boolean", "turn_off", {}, {"entity_id": "input_boolean.glados_print_supervisor"})
+    await set_state("sensor.myprinter_current_print_state", "printing")
+    await asyncio.sleep(0.8)
+    check("switch off silences printing", len(said()) == n)
+
+    # Water + ink + doorbell.
+    await set_state("binary_sensor.leak_sensor", "on")
+    await set_state("sensor.printer_black_ink", "10")
+    await set_state("binary_sensor.glados_doorbell", "on")
+    await asyncio.sleep(2)
+    check("water", any(s in L.WATER for s in said()))
+    check("ink", any(s in L.INK_LOW for s in said()))
+    check("doorbell", any(s in L.DOORBELL for s in said()))
+
+    # Arrival: Alice away (leave, then come home), face triggers greeting.
+    await set_state("device_tracker.alice_phone", "not_home")
+    await asyncio.sleep(0.3)
+    import brain.features.arrival as A  # noqa
+    import json as _j
+    with open("/tmp/brain-data/left_home.json") as f:
+        left = _j.load(f)
+    left["Alice"] -= 3 * 3600 + 120
+    with open("/tmp/brain-data/left_home.json", "w") as f:
+        _j.dump(left, f)
+    # Reach into the running feature to use the edited time.
+    for obj in [o for o in __import__("gc").get_objects() if isinstance(o, A.Arrival)]:
+        obj.left = left
+    await set_state("device_tracker.alice_phone", "home")
+    await set_state("binary_sensor.office_glados_base_glados_sees_face", "on")
+    await asyncio.sleep(1)
+    check("arrival greeting with time", any("Alice" in s and "3 hours and 2 minutes" in s for s in said()))
+
+    # Voice trigger: sing.
+    await set_state("sensor.office_glados_eye_heard", "Can you sing Still Alive?")
+    await asyncio.sleep(1.5)
+    check("skip reply on trigger", STATES["switch.office_glados_eye_skip_next_reply"]["state"] == "on")
+    check("song played", any(c[0] == "media_player.play_media" for c in CALLS))
+    await asyncio.sleep(6)
+    check("lamp restored after song", STATES["light.glados_base_glados_light"]["state"] == "on"
+          and STATES["light.glados_base_glados_light"]["attributes"].get("brightness") in (127, 128, 130))
+    check("rope restored after song", STATES["light.glados_base_glados_rope"]["state"] == "off")
+
+    # Test chamber: start via button, abort via switch.
+    await set_state("input_number.glados_test_length", "20")
+    await set_state("input_button.glados_start_test", now())
+    await asyncio.sleep(1.5)
+    check("test running", STATES["input_boolean.glados_test_running"]["state"] == "on")
+    check("test intro", any(s.startswith(("Welcome to the test chamber", "Test subject")) for s in said()))
+    await handle_call("input_boolean", "turn_off", {}, {"entity_id": "input_boolean.glados_test_running"})
+    await asyncio.sleep(1.5)
+    check("test aborted", any(s in L.TEST_ABORT for s in said()))
+
+    # Full test run.
+    await handle_call("input_boolean", "turn_on", {}, {"entity_id": "input_boolean.glados_test_running"})
+    await asyncio.sleep(23)
+    check("test verdict", any(s in L.TEST_PASS + L.TEST_FAIL for s in said()))
+    check("test switch off after", STATES["input_boolean.glados_test_running"]["state"] == "off")
+
+    # Mutter button.
+    await set_state("input_button.glados_mutter_now", now())
+    await asyncio.sleep(3)
+    check("mutter", any(s in sum(L.MUTTER.values(), []) for s in said()))
+
+    print("\nShe said:")
+    for s in said():
+        print(" -", s)
+    brain.cancel()
+    await runner.cleanup()
+    print("\nALL PASS" if ok else "\nSOME FAILED")
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

@@ -1,0 +1,44 @@
+# GLaDOS brain: her personality (print supervisor + Obico, announcements,
+# arrival greeting, test chamber, moods, mutterings, Still Alive).
+#
+# Portainer: Stacks > Add stack > Repository, this repo, branch main, compose
+# path docker-compose.yml, GitOps updates on (polling 5m). Set the values below
+# under "Environment variables". The image is built by GitHub Actions
+# (.github/workflows/image.yml) and pulled from GHCR on every redeploy.
+name: glados-brain
+
+services:
+  glados-brain:
+    image: ghcr.io/sk3ynet/glados-brain:latest
+    # Check GHCR on every deploy, so a new build is picked up without "Re-pull image".
+    pull_policy: always
+    container_name: glados-brain
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      TZ: ${TZ:-America/New_York}
+      # Home Assistant: Profile > Security > Long-lived access tokens. Must be an
+      # admin's: the brain creates its own switches as helpers on first start.
+      HA_URL: ${HA_URL}
+      HA_TOKEN: ${HA_TOKEN}
+      # Who she greets when they come home: Name=device_tracker.x, comma separated.
+      PEOPLE: ${PEOPLE:-}
+      # Self-hosted Obico, e.g. http://host.docker.internal:<port>. The login
+      # you use on its web page. Leave empty to skip Obico.
+      OBICO_URL: ${OBICO_URL:-}
+      OBICO_EMAIL: ${OBICO_EMAIL:-}
+      OBICO_PASSWORD: ${OBICO_PASSWORD:-}
+      # House sensors she reacts to. Leave any empty to skip it.
+      VORON: ${VORON:-}          # Moonraker sensor prefix, e.g. sensor.myprinter
+      WATER: ${WATER:-}          # leak sensor
+      INK: ${INK:-}              # printer ink % sensors, comma separated
+      LAUNDRY: ${LAUNDRY:-}      # on while the washer/dryer runs
+      DOORBELL: ${DOORBELL:-}
+      DOOR: ${DOOR:-}            # front door contact
+      TTS_VOICE: ${TTS_VOICE:-}  # Piper voice name, if not Piper's default
+    volumes:
+      - glados_brain_data:/data
+
+volumes:
+  glados_brain_data:

@@ -1,0 +1,63 @@
+"""Settings that come from the environment (the Portainer stack).
+
+Secrets (tokens, passwords) only ever come from here, never from the repo.
+Entity ids have defaults that match the GLaDOS lamp's Home Assistant setup; override any of
+them in the stack if an entity is renamed.
+"""
+
+import os
+
+
+def env(name: str, default: str = "") -> str:
+    return os.environ.get(name, "").strip() or default
+
+
+HA_URL = env("HA_URL").rstrip("/")
+HA_TOKEN = env("HA_TOKEN")
+
+TZ = env("TZ", "America/New_York")
+DATA_DIR = env("DATA_DIR", "/data")
+LOG_LEVEL = env("LOG_LEVEL", "INFO")
+
+# --- Her body ---
+SPEAKER = env("SPEAKER", "media_player.glados_base_glados_speakers")
+TTS_ENTITY = env("TTS_ENTITY", "tts.piper")
+TTS_VOICE = env("TTS_VOICE")  # empty = Piper's default voice
+SATELLITE = env("SATELLITE", "assist_satellite.glados_eye_assist_satellite")
+PAN = env("PAN", "number.glados_base_glados_pan_servo_control")
+NOD = env("NOD", "number.glados_base_glados_nod_servo_control")
+MOVE_SPEED = env("MOVE_SPEED", "number.office_glados_base_glados_move_speed")
+LAMP = env("LAMP", "light.glados_base_glados_light")
+ROPE = env("ROPE", "light.glados_base_glados_rope")
+FACE = env("FACE", "binary_sensor.office_glados_base_glados_sees_face")
+# Hooks in the eye firmware: last thing heard, and a switch that makes her
+# skip the Assist reply when a routine answers instead.
+HEARD = env("HEARD", "sensor.office_glados_eye_heard")
+SKIP_REPLY = env("SKIP_REPLY", "switch.office_glados_eye_skip_next_reply")
+
+# --- The house ---
+VORON = env("VORON")  # prefix of the Moonraker sensors, e.g. sensor.myprinter; empty = off
+# Who she greets: "Name=device_tracker.x,Other=device_tracker.y" (set in the stack).
+PEOPLE = [p for p in env("PEOPLE").split(",") if "=" in p]
+PEOPLE = [(p.split("=", 1)[0].strip(), p.split("=", 1)[1].strip()) for p in PEOPLE]
+WATER = env("WATER")
+INK = [e for e in env("INK").split(",") if e.strip()]
+# House sensors are all set in the stack; any left empty is simply ignored.
+# (on = wet / running / ringing / open). INK is a comma list of % sensors.
+LAUNDRY = env("LAUNDRY")
+DOORBELL = env("DOORBELL")
+DOOR = env("DOOR")
+
+# --- Obico (self-hosted) ---
+OBICO_URL = env("OBICO_URL").rstrip("/")
+OBICO_EMAIL = env("OBICO_EMAIL")
+OBICO_PASSWORD = env("OBICO_PASSWORD")
+OBICO_PRINTER = env("OBICO_PRINTER").lower()
+OBICO_POLL = float(env("OBICO_POLL", "10"))
+
+# --- Self update (the bootstrap in the stack downloads the code) ---
+GITHUB_REPO = env("GITHUB_REPO")
+GITHUB_REF = env("GITHUB_REF", "main")
+GITHUB_TOKEN = env("GITHUB_TOKEN")
+UPDATE_CHECK_MINUTES = float(env("UPDATE_CHECK_MINUTES", "5"))
+CODE_SHA = env("BRAIN_CODE_SHA")  # set by the bootstrap

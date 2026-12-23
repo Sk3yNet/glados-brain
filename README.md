@@ -1,0 +1,41 @@
+# GLaDOS brain
+
+Personality for a GLaDOS ceiling lamp run by two ESPHome devices (an eye with
+camera + mic, a base with servos, lamp, LED rope and speaker). The ESP32s keep
+the fast jobs: wake word, microphone, camera, servo motion, lights, speaker.
+This service adds everything she *says and decides*, talking to the devices
+only through Home Assistant, so changing her never needs a firmware build.
+
+## Features (each has its own switch)
+
+| Feature | Switch | Notes |
+|---|---|---|
+| Print supervisor | `input_boolean.glados_print_supervisor` | Moonraker states (start, halfway, done, error, cancelled, paused); knows when you print her own parts; Obico failure alerts |
+| Announcements | `input_boolean.glados_announcements` | Water leak (ignores quiet hours), laundry done, doorbell, door left open, low printer ink |
+| Arrival greeting | `input_boolean.glados_arrival_greeting` | Greets by name with time away, when she sees a face or after a short wait facing the door |
+| Test chamber | `input_boolean.glados_test_chamber` | "Start a test" by voice, `input_button.glados_start_test`, or `input_boolean.glados_test_running` |
+| Moods | `input_boolean.glados_moods`, `input_select.glados_mood` | Auto by time of day: movement speed, lamp brightness, what she mutters |
+| Idle mutterings | `input_boolean.glados_idle_mutterings` | Rare glance + remark when someone's in view |
+| Sings Still Alive | `input_boolean.glados_sings_still_alive` | Plays your own audio file (`input_text.glados_still_alive_media`) while she sways and the lights pulse |
+| Quiet hours | `input_boolean.glados_quiet_hours` + start/end numbers | Silences everything she says on her own except the water alert |
+
+The brain creates these helpers in Home Assistant on first start.
+
+## Layout
+
+- `brain/` the service (Python, asyncio, aiohttp). `lines.py` holds everything she says.
+- `Dockerfile` + `.github/workflows/image.yml` build the image on every push
+  to main and publish it as `ghcr.io/sk3ynet/glados-brain:latest`.
+- `docker-compose.yml` the Portainer stack: add it as a Repository stack with
+  GitOps updates on, and it pulls the new image on each redeploy.
+- `tests/fake_ha.py` a fake Home Assistant that runs the brain through every
+  feature: `pip install -r requirements.txt && python -m tests.fake_ha`.
+
+Secrets (HA token, Obico login) only live in the stack's environment variables in Portainer.
+
+## Firmware hooks it needs
+
+On the eye: a `Heard` text sensor (the transcript, published on each STT end)
+and a `Skip next reply` switch the brain turns on to drop her normal Assist
+answer when a voice trigger starts a routine. On the base: a `GLaDOS Move
+Speed` number used by moods.
