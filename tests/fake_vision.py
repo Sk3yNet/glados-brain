@@ -91,7 +91,7 @@ async def main():
     await web.TCPSite(runner, "127.0.0.1", 18124).start()
     loop = asyncio.get_running_loop()
     await loop.create_datagram_endpoint(Udp, local_addr=("127.0.0.1", 18599), family=socket.AF_INET)
-    H.STATES["input_boolean.glados_privacy"] = {"entity_id": "input_boolean.glados_privacy", "state": "off", "attributes": {}}
+    H.STATES["input_boolean.glados_privacy_mode"] = {"entity_id": "input_boolean.glados_privacy_mode", "state": "off", "attributes": {}}
 
     data = tempfile.mkdtemp()
     os.environ.update(HA_URL="http://127.0.0.1:18124", HA_TOKEN="test", EYE_SNAPSHOT_URL="http://127.0.0.1:18124/eye",
@@ -186,13 +186,13 @@ async def main():
     await H.set_state("input_boolean.glados_face_recognition", "on")
     check("switch on again", await until(lambda: sees() == "Alice", 10))
 
-    await H.set_state("input_boolean.glados_privacy", "on")
+    await H.set_state("input_boolean.glados_privacy_mode", "on")
     await asyncio.sleep(1.5)
     UDP.clear()
     await asyncio.sleep(1)
     check("privacy: sensor off", sees() == "off")
     check("privacy: no tracking", not any(p.startswith("GLV1 tok 1 ") for p in UDP))
-    await H.set_state("input_boolean.glados_privacy", "off")
+    await H.set_state("input_boolean.glados_privacy_mode", "off")
     check("privacy off: back", await until(lambda: sees() == "Alice", 10))
 
     await H.set_state("input_text.glados_face_name", "Bob")

@@ -33,7 +33,7 @@ from .presence import Presence
 
 log = logging.getLogger("vision")
 
-PRIVACY = "input_boolean.glados_privacy"  # owned by glados-brain
+PRIVACY = "input_boolean.glados_privacy_mode"  # owned by glados-brain
 SWITCH = "input_boolean.glados_face_recognition"
 NAME = "input_text.glados_face_name"
 LEARN = "input_button.glados_face_learn"
