@@ -17,7 +17,7 @@ only through Home Assistant, so changing her never needs a firmware build.
 | Moods | `input_boolean.glados_moods`, `input_select.glados_mood` | Auto by time of day: movement speed, lamp brightness, what she mutters |
 | Idle mutterings | `input_boolean.glados_idle_mutterings` | Rare glance + remark when someone's in view |
 | Sings Still Alive | `input_boolean.glados_sings_still_alive` | Plays your own audio file (`input_text.glados_still_alive_media`) while she sways and the lights pulse |
-| Privacy mode | `input_boolean.glados_privacy` | Master off: mutes her wake word and speaker, stops follow-up listening and face tracking, rests her, and the brain does nothing. Holds through reboots; turning it off restores everything |
+| Privacy mode | `input_boolean.glados_privacy_mode` | Master off: mutes her wake word and speaker, stops follow-up listening and face tracking, rests her, and the brain does nothing. Holds through reboots; turning it off restores everything |
 | Face greetings | `input_boolean.glados_face_greetings` + `input_number.glados_face_greeting_gap` | With face recognition (glados-vision): greets people she recognises by name, waits for the right face before an arrival greeting, treats strangers as new test subjects |
 | Dramatic shutdown | `input_boolean.glados_dramatic_shutdown` | A farewell when privacy mode goes on (after her mic is already muted) and an offended line when it goes off |
 | Reluctant timer | `input_boolean.glados_reluctant_timer` + `timer.glados_timer` | "Set a timer for 10 minutes", "how much time is left", "cancel the timer", "stop" when it rings. She comments along the way |

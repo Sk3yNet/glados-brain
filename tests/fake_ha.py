@@ -181,6 +181,8 @@ async def main():
         print(("PASS " if cond else "FAIL ") + name)
 
     check("helpers created", "input_boolean.glados_print_supervisor" in STATES and STATES["input_boolean.glados_print_supervisor"]["state"] == "on")
+    from brain.settings import HELPERS as _H, slug as _slug
+    check("helper names give the same ids", all(_slug(n) == "glados_" + k for k, (d, n, e) in _H.items()))
     check("test_running starts off", STATES["input_boolean.glados_test_running"]["state"] == "off")
     # Quiet hours off for the rest of the test.
     await handle_call("input_boolean", "turn_off", {}, {"entity_id": "input_boolean.glados_quiet_hours"})
@@ -330,7 +332,7 @@ async def main():
     check("time left", any(s.startswith(("9 minutes", "There's 9 minutes")) or "9 minutes and" in s for s in said()[n:]))
 
     # Privacy mode (with dramatic shutdown).
-    await handle_call("input_boolean", "turn_on", {}, {"entity_id": "input_boolean.glados_privacy"})
+    await handle_call("input_boolean", "turn_on", {}, {"entity_id": "input_boolean.glados_privacy_mode"})
     await asyncio.sleep(1)
     check("privacy mutes wake word", STATES["switch.office_glados_eye_mute_wake_word"]["state"] == "on")
     check("privacy stops follow-up", STATES["switch.office_glados_eye_follow_up_listening"]["state"] == "off")
@@ -352,7 +354,7 @@ async def main():
     await set_state("switch.office_glados_base_glados_face_tracking", "on")
     await asyncio.sleep(1)
     check("privacy holds after reboot", STATES["switch.office_glados_base_glados_face_tracking"]["state"] == "off")
-    await handle_call("input_boolean", "turn_off", {}, {"entity_id": "input_boolean.glados_privacy"})
+    await handle_call("input_boolean", "turn_off", {}, {"entity_id": "input_boolean.glados_privacy_mode"})
     await asyncio.sleep(1)
     check("privacy off restores wake word", STATES["switch.office_glados_eye_mute_wake_word"]["state"] == "off")
     check("privacy off restores follow-up", STATES["switch.office_glados_eye_follow_up_listening"]["state"] == "on")

@@ -54,7 +54,7 @@ class Body:
     # ---------- rules ----------
     def private(self) -> bool:
         """Privacy mode: she does nothing at all on her own."""
-        return self.s.on("privacy")
+        return self.s.on("privacy_mode")
 
     def now(self) -> datetime:
         return datetime.now(self.tz)

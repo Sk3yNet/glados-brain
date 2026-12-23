@@ -7,6 +7,7 @@ default the next time the brain starts.
 """
 
 import logging
+import re
 
 from .ha import HomeAssistant
 
@@ -15,7 +16,7 @@ log = logging.getLogger("settings")
 # key -> (domain, name, extra config). The entity id is <domain>.glados_<key>.
 HELPERS: dict[str, tuple[str, str, dict]] = {
     # Master off switch: no listening, speaking, moving or personality at all.
-    "privacy": ("input_boolean", "GLaDOS Privacy mode", {"icon": "mdi:eye-off", "initial": False}),
+    "privacy_mode": ("input_boolean", "GLaDOS Privacy mode", {"icon": "mdi:eye-off", "initial": False}),
     # One switch per feature.
     "print_supervisor": ("input_boolean", "GLaDOS Print supervisor", {"icon": "mdi:printer-3d-nozzle-alert", "initial": True}),
     "announcements": ("input_boolean", "GLaDOS Announcements", {"icon": "mdi:bullhorn", "initial": True}),
@@ -61,6 +62,14 @@ def entity(key: str) -> str:
     return f"{HELPERS[key][0]}.glados_{key}"
 
 
+STRAY = [("input_boolean", "glados_privacy_mode_2"), ("input_boolean", "glados_privacy_mode_3"),
+         ("input_boolean", "glados_privacy_mode_4"), ("input_boolean", "glados_privacy_mode_5")]
+
+
+def slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+
+
 class Settings:
     def __init__(self, ha: HomeAssistant):
         self.ha = ha
@@ -75,9 +84,19 @@ class Settings:
             except Exception as e:
                 log.warning("Can't list %s helpers (is HA_TOKEN an admin's?): %s", domain, e)
                 by_domain[domain] = None
+        # Copies an older brain made by mistake (its id didn't match the name).
+        for domain, hid in STRAY:
+            if hid in (by_domain.get(domain) or ()):
+                try:
+                    await self.ha.command({"type": f"{domain}/delete", f"{domain}_id": hid})
+                    log.info("Removed duplicate helper %s.%s", domain, hid)
+                except Exception as e:
+                    log.warning("Couldn't remove duplicate %s.%s: %s", domain, hid, e)
         for key, (domain, name, extra) in HELPERS.items():
             have = by_domain.get(domain)
-            if have is None or f"glados_{key}" in have or entity(key) in self.ha.states:
+            # HA makes the id from the name, so check that too: a mismatch would
+            # create a new copy on every start.
+            if have is None or f"glados_{key}" in have or slug(name) in have or entity(key) in self.ha.states:
                 continue
             cfg = {"name": name, **extra}
             if domain == "input_boolean":
