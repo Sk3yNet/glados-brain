@@ -18,6 +18,8 @@ only through Home Assistant, so changing her never needs a firmware build.
 | Idle mutterings | `input_boolean.glados_idle_mutterings` | Rare glance + remark when someone's in view |
 | Sings Still Alive | `input_boolean.glados_sings_still_alive` | Plays your own audio file (`input_text.glados_still_alive_media`) while she sways and the lights pulse |
 | Privacy mode | `input_boolean.glados_privacy` | Master off: mutes her wake word and speaker, stops follow-up listening and face tracking, rests her, and the brain does nothing. Holds through reboots; turning it off restores everything |
+| Dramatic shutdown | `input_boolean.glados_dramatic_shutdown` | A farewell when privacy mode goes on (after her mic is already muted) and an offended line when it goes off |
+| Reluctant timer | `input_boolean.glados_reluctant_timer` + `timer.glados_timer` | "Set a timer for 10 minutes", "how much time is left", "cancel the timer", "stop" when it rings. She comments along the way |
 | Quiet hours | `input_boolean.glados_quiet_hours` + start/end numbers | Silences everything she says on her own except the water alert |
 
 The brain creates these helpers in Home Assistant on first start.
@@ -28,7 +30,8 @@ The brain creates these helpers in Home Assistant on first start.
 - `Dockerfile` + `.github/workflows/image.yml` build the image on every push
   to main and publish it as `ghcr.io/sk3ynet/glados-brain:latest`.
 - `docker-compose.yml` the Portainer stack: add it as a Repository stack with
-  GitOps updates on, and it pulls the new image on each redeploy.
+  GitOps updates on. After each build the workflow pins the image tag in the
+  compose file, which is the change Portainer's polling redeploys on.
 - `tests/fake_ha.py` a fake Home Assistant that runs the brain through every
   feature: `pip install -r requirements.txt && python -m tests.fake_ha`.
 

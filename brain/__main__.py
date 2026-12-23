@@ -20,6 +20,7 @@ from .features.moods import Moods
 from .features.printing import PrintSupervisor
 from .features.privacy import Privacy
 from .features.routines import Routines
+from .features.timer import ReluctantTimer
 from .features.voice import VoiceTriggers
 from .ha import HomeAssistant
 from .settings import Settings
@@ -67,8 +68,9 @@ async def main():
     Arrival(ha, body, settings)
     routines = Routines(ha, body, settings)
     moods = Moods(ha, body, settings)
-    VoiceTriggers(ha, body, settings, routines)
-    Privacy(ha, body, settings, routines)
+    timer = ReluctantTimer(ha, body, settings)
+    VoiceTriggers(ha, body, settings, routines, timer)
+    Privacy(ha, body, settings, routines, timer)
 
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

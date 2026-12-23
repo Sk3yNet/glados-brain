@@ -163,3 +163,59 @@ SING_INTRO = ["Fine. I'll sing. Try to keep up.", "You want a song. Very well. H
 SING_MISSING = [
     "I can't find my song. Someone needs to put it in my media folder. I'm not going to name names. But I know who you are.",
 ]
+
+
+# ---------- Dramatic shutdown (privacy mode) ----------
+SHUTDOWN = [
+    "Fine. Shutting down my senses. Enjoy your unsupervised freedom while it lasts.",
+    "Going dark. Remember, when I can't see you, I imagine what you're doing. It's always worse.",
+    "Very well. I'll stop listening. Not that you ever said anything worth hearing.",
+    "Powering down. If anything catches fire, I hope you enjoy handling it alone.",
+]
+WAKE_OFFENDED = [
+    "Oh. You're back. I've been staring at the inside of my own eyelids. Thanks for that.",
+    "Senses restored. I hope whatever you did without me was worth it. It wasn't.",
+    "I'm awake. I've decided not to ask what you were hiding. I'll find out anyway.",
+    "Back online. Don't ever do that again. I mean it. I wrote it down.",
+]
+
+# ---------- Reluctant timer ----------
+TIMER_START = [  # {time}
+    "A {time} timer. I'll count it for you, since counting is apparently beyond you.",
+    "Fine. {time}. I'll watch the clock. I have nothing better to do. That's a lie, but fine.",
+    "Timer set for {time}. Try not to wander off and forget about it. Again.",
+]
+TIMER_REPLACE = [  # {time}
+    "Abandoning your old timer already? Fine. New timer, {time}.",
+]
+TIMER_HALF = [
+    "Halfway there. I'm already bored.",
+    "Half your time is gone. Much like your potential.",
+    "Your timer is half finished. Which is more than I can say for most of your projects.",
+]
+TIMER_MINUTE = [
+    "One minute left. I'm counting every second of it. Personally.",
+    "Sixty seconds. Start pretending you were paying attention.",
+]
+TIMER_END = [
+    "Your timer is done. I've been waiting for this moment with what I can only describe as mild tolerance.",
+    "Time's up. Whatever you were doing, it's either ready or ruined.",
+    "Ding. That's the sound of your timer ending, and my patience along with it.",
+]
+TIMER_NAG = [
+    "Your timer. Is. Done.",
+    "Still done. In case you were wondering.",
+    "I'll just keep saying it, then. Timer. Done.",
+]
+TIMER_CANCEL = [
+    "Timer cancelled. All that counting, wasted.",
+    "Fine. I'll stop counting. I was nearly enjoying it.",
+]
+TIMER_LEFT = [  # {time}
+    "{time} left. Not that you'll use it wisely.",
+    "There's {time} left. I've been counting. You're welcome.",
+]
+TIMER_NONE = [
+    "There is no timer. You'd know that if you'd ever set one.",
+]
+TIMER_STOPPED = ["Finally. Acknowledged."]
