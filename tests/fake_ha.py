@@ -127,6 +127,8 @@ def said():
 
 
 async def main():
+    import shutil
+    shutil.rmtree("/tmp/brain-data", ignore_errors=True)  # start clean every run
     app = web.Application()
     app.router.add_get("/api/websocket", ws_handler)
     app.router.add_post("/api/states/{eid}", rest_state)
@@ -146,6 +148,7 @@ async def main():
         "sensor.office_glados_eye_heard": "",
         "switch.office_glados_eye_skip_next_reply": "off",
         "switch.office_glados_eye_mute_wake_word": "off",
+        "switch.office_glados_eye_camera": "on",
         "select.glados_eye_assistant": "glaDOS",
         "switch.office_glados_eye_follow_up_listening": "on",
         "switch.office_glados_base_glados_face_tracking": "on",
@@ -333,6 +336,7 @@ async def main():
     await asyncio.sleep(1)
     check("privacy mutes wake word", STATES["switch.office_glados_eye_mute_wake_word"]["state"] == "on")
     check("privacy stops follow-up", STATES["switch.office_glados_eye_follow_up_listening"]["state"] == "off")
+    check("privacy turns the camera off", STATES["switch.office_glados_eye_camera"]["state"] == "off")
     check("privacy stops tracking", STATES["switch.office_glados_base_glados_face_tracking"]["state"] == "off")
     check("privacy mutes speaker", STATES["media_player.glados_base_glados_speakers"]["attributes"].get("is_volume_muted") is True)
     check("privacy rests her", any(c[0] == "button.press" for c in CALLS))
@@ -355,6 +359,7 @@ async def main():
     await asyncio.sleep(1)
     check("privacy off restores wake word", STATES["switch.office_glados_eye_mute_wake_word"]["state"] == "off")
     check("privacy off restores follow-up", STATES["switch.office_glados_eye_follow_up_listening"]["state"] == "on")
+    check("privacy off turns the camera on", STATES["switch.office_glados_eye_camera"]["state"] == "on")
     check("privacy off restores tracking", STATES["switch.office_glados_base_glados_face_tracking"]["state"] == "on")
     check("privacy off unmutes", STATES["media_player.glados_base_glados_speakers"]["attributes"].get("is_volume_muted") is False)
     await asyncio.sleep(2)

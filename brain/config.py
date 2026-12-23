@@ -44,6 +44,7 @@ SKIP_REPLY = env("SKIP_REPLY", "switch.office_glados_eye_skip_next_reply")
 
 # Switches the privacy mode flips (and puts back afterwards).
 MUTE_WAKE = env("MUTE_WAKE", "switch.office_glados_eye_mute_wake_word")
+CAMERA = env("CAMERA", "switch.office_glados_eye_camera")
 FOLLOW_UP = env("FOLLOW_UP", "switch.office_glados_eye_follow_up_listening")
 TRACKING = env("TRACKING", "switch.office_glados_base_glados_face_tracking")
 REST_NOW = env("REST_NOW", "button.office_glados_base_glados_rest_now")
