@@ -9,8 +9,9 @@ name: glados-brain
 
 services:
   glados-brain:
-    image: ghcr.io/sk3ynet/glados-brain:latest
-    # Check GHCR on every deploy, so a new build is picked up without "Re-pull image".
+    # GitHub Actions rewrites this tag after each build, so the compose file
+    # changes and Portainer's GitOps polling redeploys the new image.
+    image: ghcr.io/sk3ynet/glados-brain:bdf18a8a2fb806c7955b5dbbdf8a7935cbd2ef9f
     pull_policy: always
     container_name: glados-brain
     restart: unless-stopped

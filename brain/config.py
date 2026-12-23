@@ -22,7 +22,11 @@ LOG_LEVEL = env("LOG_LEVEL", "INFO")
 # --- Her body ---
 SPEAKER = env("SPEAKER", "media_player.glados_base_glados_speakers")
 TTS_ENTITY = env("TTS_ENTITY", "tts.piper")
-TTS_VOICE = env("TTS_VOICE")  # empty = Piper's default voice
+TTS_VOICE = env("TTS_VOICE")  # empty = the voice of her Assist pipeline
+# Her voice comes from this Assist pipeline (name), else the one picked on the
+# eye's "Assistant" select, else HA's preferred pipeline.
+PIPELINE = env("PIPELINE")
+ASSISTANT_SELECT = env("ASSISTANT_SELECT", "select.glados_eye_assistant")
 SATELLITE = env("SATELLITE", "assist_satellite.glados_eye_assist_satellite")
 PAN = env("PAN", "number.glados_base_glados_pan_servo_control")
 NOD = env("NOD", "number.glados_base_glados_nod_servo_control")

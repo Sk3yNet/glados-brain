@@ -4,9 +4,10 @@ name: image
 on:
   push:
     branches: [main]
+    paths-ignore: [docker-compose.yml]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   packages: write
 jobs:
   build:
@@ -28,3 +29,14 @@ jobs:
             ghcr.io/sk3ynet/glados-brain:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # Point the stack at this exact build. The compose file changes, so
+      # Portainer's GitOps polling sees it and redeploys within 5 minutes.
+      - name: Pin the stack to this build
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main
+          sed -i -E "s#^(    image: ghcr.io/sk3ynet/glados-brain):.*#\1:${GITHUB_SHA}#" docker-compose.yml
+          git diff --quiet && exit 0
+          git commit -am "Deploy ${GITHUB_SHA::7}"
+          git push origin HEAD:main

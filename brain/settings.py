@@ -24,6 +24,8 @@ HELPERS: dict[str, tuple[str, str, dict]] = {
     "moods": ("input_boolean", "GLaDOS Moods", {"icon": "mdi:emoticon-devil-outline", "initial": True}),
     "idle_mutterings": ("input_boolean", "GLaDOS Idle mutterings", {"icon": "mdi:comment-eye-outline", "initial": True}),
     "sings_still_alive": ("input_boolean", "GLaDOS Sings Still Alive", {"icon": "mdi:music-note", "initial": True}),
+    "dramatic_shutdown": ("input_boolean", "GLaDOS Dramatic shutdown", {"icon": "mdi:drama-masks", "initial": True}),
+    "reluctant_timer": ("input_boolean", "GLaDOS Reluctant timer", {"icon": "mdi:timer-alert-outline", "initial": True}),
     "quiet_hours": ("input_boolean", "GLaDOS Quiet hours", {"icon": "mdi:bell-sleep", "initial": True}),
     # On while a test runs: turn on to start one, off to abort it.
     "test_running": ("input_boolean", "GLaDOS Test running", {"icon": "mdi:flask-outline", "initial": False}),
@@ -42,6 +44,8 @@ HELPERS: dict[str, tuple[str, str, dict]] = {
     # Put the song in HA's media folder (Media > Local media > Upload).
     "still_alive_media": ("input_text", "GLaDOS Still Alive media", {"min": 0, "max": 255, "mode": "text", "icon": "mdi:music-box",
                                                                     "initial": "media-source://media_source/local/still_alive.mp3"}),
+    # Shows the reluctant timer's countdown; the brain runs it.
+    "timer": ("timer", "GLaDOS Timer", {"icon": "mdi:timer-sand"}),
     "sing_still_alive": ("input_button", "GLaDOS Sing Still Alive", {"icon": "mdi:music"}),
     "start_test": ("input_button", "GLaDOS Start test", {"icon": "mdi:flask"}),
     "mutter_now": ("input_button", "GLaDOS Mutter now", {"icon": "mdi:comment-eye-outline"}),

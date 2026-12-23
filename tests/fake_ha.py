@@ -59,6 +59,8 @@ async def handle_call(domain, service, data, target):
         await set_state(eid, "on" if service == "turn_on" else "off", attrs)
     elif domain == "input_button":
         await set_state(eid, now())
+    elif domain == "timer":
+        await set_state(eid, "active" if service == "start" else "idle")
     elif domain == "media_player" and service == "volume_mute":
         cur = STATES[eid]
         await set_state(eid, cur["state"], {**cur.get("attributes", {}), "is_volume_muted": data["is_volume_muted"]})
@@ -89,6 +91,10 @@ async def ws_handler(request):
             EVENTS.append((m["event_type"], m.get("event_data", {})))
         elif t == "call_service":
             await handle_call(m["domain"], m["service"], m.get("service_data", {}), m.get("target"))
+        elif t == "assist_pipeline/pipeline/list":
+            res = {"preferred_pipeline": "p1", "pipelines": [
+                {"id": "p1", "name": "Home", "tts_engine": "tts.piper", "tts_language": "en_US", "tts_voice": "en_US-lessac-medium"},
+                {"id": "p2", "name": "glaDOS", "tts_engine": "tts.piper", "tts_language": "en_US", "tts_voice": "glados"}]}
         elif t.endswith("/list"):
             res = HELPERS.get(t.split("/")[0], [])
         elif t.endswith("/create"):
@@ -138,6 +144,7 @@ async def main():
         "sensor.office_glados_eye_heard": "",
         "switch.office_glados_eye_skip_next_reply": "off",
         "switch.office_glados_eye_mute_wake_word": "off",
+        "select.glados_eye_assistant": "glaDOS",
         "switch.office_glados_eye_follow_up_listening": "on",
         "switch.office_glados_base_glados_face_tracking": "on",
         "button.office_glados_base_glados_rest_now": "unknown",
@@ -253,7 +260,36 @@ async def main():
     await asyncio.sleep(3)
     check("mutter", any(s in sum(L.MUTTER.values(), []) for s in said()))
 
-    # Privacy mode.
+    # Voice matches her pipeline.
+    speaks = [c for c in CALLS if c[0] == "tts.speak"]
+    check("speaks with the glaDOS pipeline voice", speaks and all(c[1].get("options", {}).get("voice") == "glados" and c[1].get("language") == "en_US" for c in speaks))
+
+    # Reluctant timer.
+    import brain.features.timer as T
+    check("parse 5 minutes", T.parse_duration("set a timer for 5 minutes") == 300)
+    check("parse words", T.parse_duration("set a timer for twenty five minutes") == 1500)
+    check("parse hour and a half", T.parse_duration("timer for an hour and a half") == 5400)
+    check("parse 90 seconds", T.parse_duration("90 second timer") == 90)
+    n = len(said())
+    await set_state("sensor.office_glados_eye_heard", "")
+    await set_state("sensor.office_glados_eye_heard", "Set a timer for 3 seconds.")
+    await asyncio.sleep(1)
+    check("timer started", any("3 seconds" in s for s in said()[n:]) and STATES["timer.glados_timer"]["state"] == "active")
+    await asyncio.sleep(3)
+    check("timer rings", any(s in L.TIMER_END for s in said()[n:]))
+    await set_state("sensor.office_glados_eye_heard", "")
+    await set_state("sensor.office_glados_eye_heard", "Okay stop.")
+    await asyncio.sleep(1)
+    check("timer stopped by voice", any(s in L.TIMER_STOPPED for s in said()[n:]))
+    await set_state("sensor.office_glados_eye_heard", "")
+    await set_state("sensor.office_glados_eye_heard", "Set a 10 minute timer")
+    await asyncio.sleep(0.5)
+    await set_state("sensor.office_glados_eye_heard", "")
+    await set_state("sensor.office_glados_eye_heard", "How much time is left?")
+    await asyncio.sleep(0.5)
+    check("time left", any(s.startswith(("9 minutes", "There's 9 minutes")) or "9 minutes and" in s for s in said()[n:]))
+
+    # Privacy mode (with dramatic shutdown).
     await handle_call("input_boolean", "turn_on", {}, {"entity_id": "input_boolean.glados_privacy"})
     await asyncio.sleep(1)
     check("privacy mutes wake word", STATES["switch.office_glados_eye_mute_wake_word"]["state"] == "on")
@@ -268,6 +304,7 @@ async def main():
     await handle_call("input_boolean", "turn_on", {}, {"entity_id": "input_boolean.glados_test_running"})
     await asyncio.sleep(3)
     check("privacy: silent", len(said()) == n)
+    check("privacy cancels timer", STATES["timer.glados_timer"]["state"] == "idle")
     check("privacy: no test", STATES["input_boolean.glados_test_running"]["state"] == "off")
     # Base reboots and comes back with tracking on.
     await set_state("switch.office_glados_base_glados_face_tracking", "unavailable")
@@ -281,6 +318,9 @@ async def main():
     check("privacy off restores follow-up", STATES["switch.office_glados_eye_follow_up_listening"]["state"] == "on")
     check("privacy off restores tracking", STATES["switch.office_glados_base_glados_face_tracking"]["state"] == "on")
     check("privacy off unmutes", STATES["media_player.glados_base_glados_speakers"]["attributes"].get("is_volume_muted") is False)
+    await asyncio.sleep(2)
+    check("farewell said", any(s in L.SHUTDOWN for s in said()))
+    check("offended on wake", any(s in L.WAKE_OFFENDED for s in said()))
 
     print("\nShe said:")
     for s in said():

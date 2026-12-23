@@ -23,6 +23,33 @@ class Body:
         # Name of the routine (test, song) that owns her right now, if any.
         self.routine: str | None = None
         self._saved: tuple[bool, int, bool] | None = None
+        # Her voice: copied from her Assist pipeline so every line sounds the same.
+        self.tts_entity = C.TTS_ENTITY
+        self.tts_language: str | None = None
+        self.tts_voice: str | None = C.TTS_VOICE or None
+        ha.on_connect(self.load_voice)
+
+    async def load_voice(self) -> None:
+        try:
+            res = await self.ha.command({"type": "assist_pipeline/pipeline/list"})
+        except Exception as e:
+            log.warning("Can't read Assist pipelines, using %s default voice: %s", self.tts_entity, e)
+            return
+        pipes = res.get("pipelines") or []
+        want = C.PIPELINE or self.ha.state(C.ASSISTANT_SELECT) or ""
+        pipe = next((p for p in pipes if p.get("name", "").lower() == want.lower()), None)
+        if pipe is None:
+            pipe = next((p for p in pipes if p.get("id") == res.get("preferred_pipeline")), None)
+        if not pipe or not pipe.get("tts_engine"):
+            log.warning("No Assist pipeline with a voice found (wanted %r)", want)
+            return
+        engine = pipe["tts_engine"]
+        self.tts_entity = engine if engine.startswith("tts.") else f"tts.{engine}"
+        self.tts_language = pipe.get("tts_language")
+        if not C.TTS_VOICE:
+            self.tts_voice = pipe.get("tts_voice")
+        log.info("Voice from pipeline %r: %s, language %s, voice %s", pipe.get("name"),
+                 self.tts_entity, self.tts_language, self.tts_voice)
 
     # ---------- rules ----------
     def private(self) -> bool:
@@ -51,22 +78,25 @@ class Body:
         return self.ha.state(C.SPEAKER) in ACTIVE
 
     # ---------- speech ----------
-    async def say(self, text: str) -> None:
+    async def say(self, text: str, force: bool = False) -> None:
         """Speak through the base speaker. Lines queue up and never overlap,
         and she waits for any conversation with the eye to finish first."""
-        if self.private():
+        if self.private() and not force:
             log.info("Privacy mode, not saying: %s", text)
             return
         async with self._speech:
-            if self.private():
+            if self.private() and not force:
                 return
             log.info("Says: %s", text)
-            await self.ha.wait_for(lambda: not self.eye_busy(), 30)
-            await self.ha.wait_for(lambda: not self.speaker_busy(), 60)
+            if not force:
+                await self.ha.wait_for(lambda: not self.eye_busy(), 30)
+                await self.ha.wait_for(lambda: not self.speaker_busy(), 60)
             data = {"media_player_entity_id": C.SPEAKER, "message": text, "cache": True}
-            if C.TTS_VOICE:
-                data["options"] = {"voice": C.TTS_VOICE}
-            if not await self.ha.call("tts.speak", data, {"entity_id": C.TTS_ENTITY}):
+            if self.tts_language:
+                data["language"] = self.tts_language
+            if self.tts_voice:
+                data["options"] = {"voice": self.tts_voice}
+            if not await self.ha.call("tts.speak", data, {"entity_id": self.tts_entity}):
                 return
             await self.ha.wait_for(self.speaker_busy, 8)
             await self.ha.wait_for(lambda: not self.speaker_busy(), 90)
