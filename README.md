@@ -21,6 +21,7 @@ only through Home Assistant, so changing her never needs a firmware build.
 | Face greetings | `input_boolean.glados_face_greetings` + `input_number.glados_face_greeting_gap` | With face recognition (glados-vision): greets people she recognises by name, waits for the right face before an arrival greeting, treats strangers as new test subjects |
 | Dramatic shutdown | `input_boolean.glados_dramatic_shutdown` | A farewell when privacy mode goes on (after her mic is already muted) and an offended line when it goes off |
 | Reluctant timer | `input_boolean.glados_reluctant_timer` + `timer.glados_timer` | "Set a timer for 10 minutes", "how much time is left", "cancel the timer", "stop" when it rings. She comments along the way |
+| Speech motion | `input_boolean.glados_speech_motion` + `input_number.glados_speech_motion_amount` | She nods on stressed syllables, shifts her head between phrases and her lamp glows with her voice. Needs the base's `play_motion` firmware action; without it she just speaks |
 | Quiet hours | `input_boolean.glados_quiet_hours` + start/end numbers | Silences everything she says on her own except the water alert |
 
 The brain creates these helpers in Home Assistant on first start.
@@ -44,3 +45,12 @@ On the eye: a `Heard` text sensor (the transcript, published on each STT end)
 and a `Skip next reply` switch the brain turns on to drop her normal Assist
 answer when a voice trigger starts a routine. On the base: a `GLaDOS Move
 Speed` number used by moods.
+
+For speech motion the base needs a `play_motion` API action (HA:
+`esphome.glados_base_play_motion`, override with `MOTION_ACTION`). Before each
+line the brain fetches the same TTS audio `tts.speak` is about to play (one
+cache entry), measures its loudness and pauses, and sends a timeline
+(`brain/motion.py` documents the format). The base holds it until its speaker
+starts and then plays it on its own clock, so network lag can't make the moves
+drift. Tune with the base's `GLaDOS Motion Delay` number and `MOTION_LEAD_MS`
+(default 100: servo moves go out that much early to make up for smoothing).

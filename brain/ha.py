@@ -113,6 +113,47 @@ class HomeAssistant:
         except Exception as e:
             log.debug("set_state %s failed: %s", entity_id, e)
 
+    async def rest(self, method: str, path: str, body: dict | None = None) -> Any:
+        """JSON REST call; None on any failure."""
+        if self._session is None:
+            return None
+        try:
+            async with self._session.request(
+                method, f"{self.url}{path}", json=body,
+                headers={"Authorization": f"Bearer {self.token}"},
+                timeout=aiohttp.ClientTimeout(total=15),
+            ) as r:
+                if r.status >= 300:
+                    log.debug("%s %s -> HTTP %s", method, path, r.status)
+                    return None
+                return await r.json(content_type=None)
+        except Exception as e:
+            log.debug("%s %s failed: %s", method, path, e)
+            return None
+
+    async def rest_bytes(self, path: str, limit: int = 8 * 1024 * 1024) -> bytes | None:
+        """GET a file from HA (path, or a full URL on the same host)."""
+        if self._session is None:
+            return None
+        url = path if path.startswith("http") else f"{self.url}{path}"
+        try:
+            async with self._session.get(url, headers={"Authorization": f"Bearer {self.token}"},
+                                         timeout=aiohttp.ClientTimeout(total=15)) as r:
+                if r.status >= 300:
+                    log.debug("GET %s -> HTTP %s", path, r.status)
+                    return None
+                if (r.content_length or 0) > limit:
+                    return None
+                data = bytearray()
+                async for chunk in r.content.iter_chunked(64 * 1024):
+                    data += chunk
+                    if len(data) > limit:
+                        return None
+                return bytes(data)
+        except Exception as e:
+            log.debug("GET %s failed: %s", path, e)
+            return None
+
     async def wait_for(self, cond: Callable[[], bool], timeout: float, poll: float = 0.25) -> bool:
         loop = asyncio.get_running_loop()
         end = loop.time() + timeout
