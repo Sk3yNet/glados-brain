@@ -28,6 +28,8 @@ HELPERS: dict[str, tuple[str, str, dict]] = {
     "face_greetings": ("input_boolean", "GLaDOS Face greetings", {"icon": "mdi:face-recognition", "initial": True}),
     "dramatic_shutdown": ("input_boolean", "GLaDOS Dramatic shutdown", {"icon": "mdi:drama-masks", "initial": True}),
     "reluctant_timer": ("input_boolean", "GLaDOS Reluctant timer", {"icon": "mdi:timer-alert-outline", "initial": True}),
+    # She moves with her own voice (needs the base's speech-motion firmware).
+    "speech_motion": ("input_boolean", "GLaDOS Speech motion", {"icon": "mdi:account-voice", "initial": True}),
     "quiet_hours": ("input_boolean", "GLaDOS Quiet hours", {"icon": "mdi:bell-sleep", "initial": True}),
     # On while a test runs: turn on to start one, off to abort it.
     "test_running": ("input_boolean", "GLaDOS Test running", {"icon": "mdi:flask-outline", "initial": False}),
@@ -44,6 +46,8 @@ HELPERS: dict[str, tuple[str, str, dict]] = {
     "arrival_greeting_wait": ("input_number", "GLaDOS Arrival greeting wait", {"min": 1, "max": 15, "step": 1, "initial": 3, "mode": "box", "unit_of_measurement": "min", "icon": "mdi:timer-outline"}),
     # A known face that's been out of view at least this long gets a greeting.
     "face_greeting_gap": ("input_number", "GLaDOS Face greeting gap", {"min": 10, "max": 720, "step": 5, "initial": 60, "mode": "box", "unit_of_measurement": "min", "icon": "mdi:account-clock"}),
+    # How big her speech moves are: 100 = normal, 0 = still.
+    "speech_motion_amount": ("input_number", "GLaDOS Speech motion amount", {"min": 0, "max": 200, "step": 10, "initial": 100, "mode": "slider", "unit_of_measurement": "%", "icon": "mdi:account-voice"}),
     "door_left_open_after": ("input_number", "GLaDOS Door left open after", {"min": 1, "max": 60, "step": 1, "initial": 10, "mode": "box", "unit_of_measurement": "min", "icon": "mdi:door-open"}),
     # Put the song in HA's media folder (Media > Local media > Upload).
     "still_alive_media": ("input_text", "GLaDOS Still Alive media", {"min": 0, "max": 255, "mode": "text", "icon": "mdi:music-box",

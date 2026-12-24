@@ -31,6 +31,11 @@ SATELLITE = env("SATELLITE", "assist_satellite.glados_eye_assist_satellite")
 PAN = env("PAN", "number.glados_base_glados_pan_servo_control")
 NOD = env("NOD", "number.glados_base_glados_nod_servo_control")
 MOVE_SPEED = env("MOVE_SPEED", "number.office_glados_base_glados_move_speed")
+# Speech motion: the base firmware's ESPHome action that takes a timeline
+# (empty = off), and how far ahead of the sound servo moves are sent (ms) to
+# make up for the base's smoothing lag.
+MOTION_ACTION = env("MOTION_ACTION", "esphome.glados_base_play_motion")
+MOTION_LEAD_MS = int(env("MOTION_LEAD_MS", "100"))
 LAMP = env("LAMP", "light.glados_base_glados_light")
 ROPE = env("ROPE", "light.glados_base_glados_rope")
 FACE = env("FACE", "binary_sensor.office_glados_base_glados_sees_face")

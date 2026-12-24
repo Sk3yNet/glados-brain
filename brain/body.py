@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from . import config as C
 from .ha import HomeAssistant
+from .motion import SpeechMotion
 from .settings import Settings
 
 log = logging.getLogger("body")
@@ -27,6 +28,7 @@ class Body:
         self.tts_entity = C.TTS_ENTITY
         self.tts_language: str | None = None
         self.tts_voice: str | None = C.TTS_VOICE or None
+        self.motion = SpeechMotion(ha)
         ha.on_connect(self.load_voice)
 
     async def load_voice(self) -> None:
@@ -96,6 +98,9 @@ class Body:
                 data["language"] = self.tts_language
             if self.tts_voice:
                 data["options"] = {"voice": self.tts_voice}
+            # Routines script their own moves; privacy-mode farewells stay still.
+            if not force and self.routine is None and self.s.on("speech_motion"):
+                await self.motion.prepare(self.tts_entity, data, self.s.num("speech_motion_amount") / 100)
             if not await self.ha.call("tts.speak", data, {"entity_id": self.tts_entity}):
                 return
             await self.ha.wait_for(self.speaker_busy, 8)
