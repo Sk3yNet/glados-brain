@@ -22,6 +22,7 @@ only through Home Assistant, so changing her never needs a firmware build.
 | Dramatic shutdown | `input_boolean.glados_dramatic_shutdown` | A farewell when privacy mode goes on (after her mic is already muted) and an offended line when it goes off |
 | Reluctant timer | `input_boolean.glados_reluctant_timer` + `timer.glados_timer` | "Set a timer for 10 minutes", "how much time is left", "cancel the timer", "stop" when it rings. She comments along the way |
 | Speech motion | `input_boolean.glados_speech_motion` + `input_number.glados_speech_motion_amount` | She nods on stressed syllables, shifts her head between phrases and her lamp glows with her voice. Needs the base's `play_motion` firmware action; without it she just speaks |
+| Acted replies | `input_boolean.glados_acted_replies` | Her conversation answers go through the brain: stage directions the LLM writes (`[lean_in] Oh. It's you.`) are stripped, acted out in time with the words, and the rest gets speech motion. Needs the eye's `glados_reply` event firmware; if the brain is down the eye plays the reply itself after 1.5 s |
 | Quiet hours | `input_boolean.glados_quiet_hours` + start/end numbers | Silences everything she says on her own except the water alert |
 
 The brain creates these helpers in Home Assistant on first start.
@@ -54,3 +55,14 @@ cache entry), measures its loudness and pauses, and sends a timeline
 starts and then plays it on its own clock, so network lag can't make the moves
 drift. Tune with the base's `GLaDOS Motion Delay` number and `MOTION_LEAD_MS`
 (default 100: servo moves go out that much early to make up for smoothing).
+
+Stage directions: any line, hers in `lines.py` or the LLM's, can carry
+gestures in square brackets right before the words they go with. They are
+never spoken. `brain/gestures.py` holds the 14 gestures and their limits;
+`python -c "from brain.gestures import prompt_text; print(prompt_text())"`
+prints the paragraph to add to her LLM's instructions.
+
+For acted replies the eye fires `esphome.glados_reply` (the reply text) at
+TTS start and waits up to 1.5 s for the brain to turn on its `Brain voices
+reply` switch before playing the pipeline's own audio. The brain keeps the
+eye's `Replies through brain` switch matching `glados_acted_replies`.

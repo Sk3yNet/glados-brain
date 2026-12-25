@@ -30,6 +30,8 @@ HELPERS: dict[str, tuple[str, str, dict]] = {
     "reluctant_timer": ("input_boolean", "GLaDOS Reluctant timer", {"icon": "mdi:timer-alert-outline", "initial": True}),
     # She moves with her own voice (needs the base's speech-motion firmware).
     "speech_motion": ("input_boolean", "GLaDOS Speech motion", {"icon": "mdi:account-voice", "initial": True}),
+    # Her conversation replies go through the brain: stage directions acted out.
+    "acted_replies": ("input_boolean", "GLaDOS Acted replies", {"icon": "mdi:drama-masks", "initial": True}),
     "quiet_hours": ("input_boolean", "GLaDOS Quiet hours", {"icon": "mdi:bell-sleep", "initial": True}),
     # On while a test runs: turn on to start one, off to abort it.
     "test_running": ("input_boolean", "GLaDOS Test running", {"icon": "mdi:flask-outline", "initial": False}),

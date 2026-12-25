@@ -19,6 +19,7 @@ from .features.arrival import Arrival
 from .features.faces import FaceGreetings
 from .features.moods import Moods
 from .features.printing import PrintSupervisor
+from .features.replies import ActedReplies
 from .features.privacy import Privacy
 from .features.routines import Routines
 from .features.timer import ReluctantTimer
@@ -73,6 +74,7 @@ async def main():
     timer = ReluctantTimer(ha, body, settings)
     VoiceTriggers(ha, body, settings, routines, timer)
     Privacy(ha, body, settings, routines, timer)
+    ActedReplies(ha, body, settings)
 
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

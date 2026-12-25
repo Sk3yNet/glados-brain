@@ -20,9 +20,9 @@ Timeline format (version 1), plain ASCII so the base can parse it with sscanf:
 - Events are sorted by time. At the end (or when playback stops) the base puts
   every offset back to 0 and the lamp back to where it was.
 
-Named gestures (a slow tilt, a head shake, a dismissive turn away) and AI
-stage directions later expand into the same keyframes, so the base never needs
-to know what a gesture is, and nothing can ask the servos for more than the
+Stage directions in a line ("[lean_in] Oh. It's you.") name gestures from
+gestures.py; they expand into the same keyframes, so the base never needs to
+know what a gesture is, and nothing can ask the servos for more than the
 clamps here and in the firmware allow.
 """
 
@@ -36,6 +36,7 @@ from array import array
 from dataclasses import dataclass, field
 
 from . import config as C
+from . import gestures as G
 
 log = logging.getLogger("motion")
 
@@ -54,10 +55,10 @@ class Timeline:
     speed: int = SPEED
     events: list[tuple[int, str, int]] = field(default_factory=list)
 
-    def add(self, t_ms: float, ch: str, value: float) -> None:
+    def add(self, t_ms: float, ch: str, value: float, limits: dict | None = None) -> None:
         if ch not in CHANNELS:
             raise ValueError(f"unknown channel {ch!r}")
-        lim = LIMITS.get(ch.lower(), 100) if ch != "l" else 100
+        lim = (limits or LIMITS).get(ch.lower(), 100) if ch != "l" else 100
         lo = 0 if ch == "l" else -lim
         v = int(round(max(lo, min(lim, value))))
         self.events.append((max(0, int(round(t_ms))), ch, v))
@@ -141,9 +142,49 @@ def peaks(env: list[float], a: int, b: int, min_dist: int = 9) -> list[tuple[int
     return out
 
 
+def cue_times(env: list[float], text_len: int, cues: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """When each cue's words are heard: its share of the line's characters,
+    mapped onto the voiced part of the audio, snapped to a phrase start nearby."""
+    if not env or not cues:
+        return []
+    segs = segments(env)
+    voiced = [i for a, b in segs for i in range(a, b + 1)] or list(range(len(env)))
+    out = []
+    for pos, name in cues:
+        frac = pos / text_len if text_len else 0.0
+        i = voiced[min(len(voiced) - 1, int(frac * len(voiced)))]
+        near = [a for a, _ in segs if abs(a - i) <= 12]
+        if near:
+            i = min(near, key=lambda a: abs(a - i))
+        out.append((i * FRAME_MS, name))
+    return out
+
+
+def add_gestures(tl: Timeline, placed: list[tuple[int, str]], amount: float, lead_ms: int,
+                 seed: int | None = None) -> None:
+    """Lay gestures over the speech motion: each one takes over the axes it
+    uses for its length, then hands them back at 0."""
+    rng = random.Random(seed)
+    for start, name in placed:
+        g = G.GESTURES[name]
+        begin = start - 150  # anticipate the word a little, like a person does
+        end = begin + g.length
+        axes = {"n", "s", "t", "p"} if g.still else g.axes()
+        tl.events = [e for e in tl.events
+                     if not (e[1] in axes and begin - lead_ms <= e[0] <= end + 200)]
+        side = rng.choice((-1, 1)) if g.either_side else 1
+        for t, ch, v in g.frames:
+            if ch == "l":
+                tl.add(begin + t, ch, v)
+            else:
+                val = v * amount * (side if ch == "p" else 1)
+                tl.add(begin + t - lead_ms, ch, val, G.LIMITS)
+
+
 def build(env: list[float], duration_ms: int, amount: float = 1.0, lead_ms: int = 100,
-          seed: int | None = None) -> Timeline:
-    """Turn a loudness envelope into nods, phrase poses and a lamp glow."""
+          seed: int | None = None, gestures: list[tuple[int, str]] | None = None) -> Timeline:
+    """Turn a loudness envelope into nods, phrase poses and a lamp glow, plus
+    any gestures, given as (ms into the line, gesture name)."""
     rng = random.Random(seed)
     tl = Timeline(duration_ms)
     if not env or amount <= 0:
@@ -183,6 +224,10 @@ def build(env: list[float], duration_ms: int, amount: float = 1.0, lead_ms: int 
             tl.add(ms(i), "l", pct)
             last = pct
     tl.add(duration_ms, "l", 100)
+    if gestures:
+        add_gestures(tl, gestures, amount, lead_ms, seed)
+        # A gesture may run past the last word: keep the timeline long enough.
+        tl.duration_ms = max(tl.duration_ms, max(e[0] for e in tl.events) + 100)
     # Stay within the base's limits: drop lamp detail first, then small nods.
     if len(tl.events) > MAX_EVENTS or len(tl.encode()) > MAX_CHARS:
         servo = [e for e in tl.events if e[1] != "l"]
@@ -195,9 +240,11 @@ def build(env: list[float], duration_ms: int, amount: float = 1.0, lead_ms: int 
     return tl
 
 
-def from_wav(wav_bytes: bytes, amount: float = 1.0, lead_ms: int = 100, seed: int | None = None) -> Timeline:
+def from_wav(wav_bytes: bytes, amount: float = 1.0, lead_ms: int = 100, seed: int | None = None,
+             text_len: int = 0, cues: list[tuple[int, str]] | None = None) -> Timeline:
     env, dur = envelope(wav_bytes)
-    return build(env, dur, amount, lead_ms, seed)
+    placed = cue_times(env, text_len, cues or [])
+    return build(env, dur, amount, lead_ms, seed, placed)
 
 
 # ---------------- talking to HA and the base ----------------
@@ -232,7 +279,8 @@ class SpeechMotion:
                      C.MOTION_ACTION)
         return bool(self._supported)
 
-    async def prepare(self, tts_entity: str, data: dict, amount: float) -> bool:
+    async def prepare(self, tts_entity: str, data: dict, amount: float,
+                      cues: list[tuple[int, str]] | None = None) -> bool:
         """Fetch the line's audio, build its timeline and hand it to the base.
         Returns True if the base got one. Never raises: speech must not depend on this."""
         try:
@@ -242,7 +290,8 @@ class SpeechMotion:
             if not wav or wav[:4] != b"RIFF":
                 log.info("TTS audio isn't WAV, speaking without motion")
                 return False
-            tl = from_wav(wav, amount, C.MOTION_LEAD_MS, seed=hash(data.get("message")))
+            tl = from_wav(wav, amount, C.MOTION_LEAD_MS, seed=hash(data.get("message")),
+                          text_len=len(data.get("message") or ""), cues=cues)
             if not tl.events:
                 return False
             text = tl.encode()

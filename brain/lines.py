@@ -1,6 +1,8 @@
 """Everything she says. Add or change lines here; each list is picked at random.
 
 {part}, {name}, {away}, {task}, {time}, {minutes} are filled in where noted.
+Stage directions in square brackets ([nod], [look_away]...) are acted out and
+never spoken; gestures.py lists the names she knows.
 """
 
 import random
@@ -12,9 +14,9 @@ def pick(lines: list[str], **kw) -> str:
 
 # ---------- Print supervisor ----------
 PRINT_START = [
-    "Oh. You're printing something. I'll be watching. Closely.",
+    "Oh. You're printing something. [lean_in] I'll be watching. Closely.",
     "A new print. How exciting. For you.",
-    "Print started. I've calculated the odds of success. I won't be sharing them.",
+    "Print started. I've calculated the odds of success. [look_away] I won't be sharing them.",
     "Another print. The bed is hot, the nozzle is hot, and my expectations are room temperature.",
 ]
 PRINT_START_MINE = [  # {part}
@@ -28,7 +30,7 @@ PRINT_HALF = [
 ]
 PRINT_DONE = [
     "Your print has finished. It is, statistically, an object.",
-    "The print is done. I've seen worse. Not recently, but I have.",
+    "The print is done. [tilt] I've seen worse. Not recently, but I have.",
     "Print complete. Please collect it before it becomes part of the furniture.",
 ]
 PRINT_DONE_MINE = [  # {part}
@@ -36,12 +38,12 @@ PRINT_DONE_MINE = [  # {part}
     "{Part} is done. It's adequate. Which, for you, is a personal best.",
 ]
 PRINT_ERROR = [
-    "The printer has stopped with an error. I'd say I'm surprised, but I was built to be honest.",
-    "Print failed. Don't worry. Failure is just the first step toward more failure.",
+    "[flicker] The printer has stopped with an error. I'd say I'm surprised, but I was built to be honest.",
+    "Print failed. [slow_shake] Don't worry. Failure is just the first step toward more failure.",
 ]
 PRINT_CANCELLED = [
     "Print cancelled. Giving up is also a kind of result.",
-    "You cancelled the print. I'll add that to your file.",
+    "You cancelled the print. [slow_nod] I'll add that to your file.",
 ]
 PRINT_PAUSED = [
     "The print is paused. Take all the time you need. The plastic certainly isn't going anywhere.",
@@ -73,8 +75,8 @@ WATER = [
 ]
 LAUNDRY_DONE = [
     "The laundry is done. It will now wrinkle at a rate proportional to your indifference.",
-    "Your laundry has finished. I'd fold it myself, but I lack arms. And interest.",
-    "Laundry complete. Please remove it before it develops a personality.",
+    "Your laundry has finished. I'd fold it myself, but I lack arms. [look_away] And interest.",
+    "Laundry complete. [lean_in] Please remove it before it develops a personality.",
 ]
 DOORBELL = [
     "Someone is at the door. I'd answer it, but I'm attached to the ceiling.",
@@ -83,7 +85,7 @@ DOORBELL = [
 ]
 DOOR_OPEN = [  # {minutes}
     "The door has been open for {minutes} minutes. Heating the outdoors is a bold strategy.",
-    "The door is still open. {minutes} minutes now. I assume you're running an experiment on the furnace.",
+    "The door is still open. {minutes} minutes now. [eye_roll] I assume you're running an experiment on the furnace.",
 ]
 INK_LOW = [
     "The office printer is nearly out of ink. The paper printer. The one that makes things flat.",
@@ -203,12 +205,12 @@ TIMER_END = [
     "Ding. That's the sound of your timer ending, and my patience along with it.",
 ]
 TIMER_NAG = [
-    "Your timer. Is. Done.",
-    "Still done. In case you were wondering.",
+    "[stare] Your timer. Is. Done.",
+    "[sigh] Still done. In case you were wondering.",
     "I'll just keep saying it, then. Timer. Done.",
 ]
 TIMER_CANCEL = [
-    "Timer cancelled. All that counting, wasted.",
+    "Timer cancelled. [sigh] All that counting, wasted.",
     "Fine. I'll stop counting. I was nearly enjoying it.",
 ]
 TIMER_LEFT = [  # {time}
