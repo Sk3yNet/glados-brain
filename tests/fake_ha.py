@@ -16,6 +16,7 @@ STATES: dict[str, dict] = {}
 CLIENTS: list[web.WebSocketResponse] = []
 CALLS: list[tuple[str, dict]] = []
 HELPERS: dict[str, list[dict]] = {}
+EVENTS: list[tuple[str, dict]] = []
 # Actions the fake offers beyond the built-ins (the base's speech-motion action).
 SERVICES: dict[str, dict] = {"esphome": {"glados_base_play_motion": {}}}
 TTS_FETCHES: list[dict] = []
@@ -94,6 +95,8 @@ async def ws_handler(request):
             ws._sub = mid
         elif t == "get_states":
             res = list(STATES.values())
+        elif t == "fire_event":
+            EVENTS.append((m["event_type"], m.get("event_data", {})))
         elif t == "get_services":
             res = SERVICES
         elif t == "call_service":
