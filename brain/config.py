@@ -47,6 +47,12 @@ PERSON_SEEN_EVENT = env("PERSON_SEEN_EVENT", "glados_person_seen")
 HEARD = env("HEARD", "sensor.office_glados_eye_heard")
 SKIP_REPLY = env("SKIP_REPLY", "switch.office_glados_eye_skip_next_reply")
 
+# Acted replies: the eye's event carrying her reply text, the switch the brain
+# turns on to voice a reply itself, and the eye's "wait for the brain" switch.
+REPLY_EVENT = env("REPLY_EVENT", "esphome.glados_reply")
+BRAIN_REPLY = env("BRAIN_REPLY", "switch.office_glados_eye_brain_voices_reply")
+REPLY_VIA_BRAIN = env("REPLY_VIA_BRAIN", "switch.office_glados_eye_replies_through_brain")
+
 # Switches the privacy mode flips (and puts back afterwards).
 MUTE_WAKE = env("MUTE_WAKE", "switch.office_glados_eye_mute_wake_word")
 CAMERA = env("CAMERA", "switch.office_glados_eye_camera")

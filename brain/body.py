@@ -6,6 +6,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from . import config as C
+from . import gestures as G
 from .ha import HomeAssistant
 from .motion import SpeechMotion
 from .settings import Settings
@@ -80,27 +81,34 @@ class Body:
         return self.ha.state(C.SPEAKER) in ACTIVE
 
     # ---------- speech ----------
-    async def say(self, text: str, force: bool = False) -> None:
+    async def say(self, text: str, force: bool = False, reply: bool = False) -> None:
         """Speak through the base speaker. Lines queue up and never overlap,
-        and she waits for any conversation with the eye to finish first."""
+        and she waits for any conversation with the eye to finish first.
+        Stage directions in the text ("[nod] Fine.") are acted out, never spoken.
+        reply=True: this is her answer in a conversation the eye is still
+        running, so don't wait for the eye to go idle."""
+        clean, cues = G.split_cues(text)
+        if not clean:
+            return
         if self.private() and not force:
-            log.info("Privacy mode, not saying: %s", text)
+            log.info("Privacy mode, not saying: %s", clean)
             return
         async with self._speech:
             if self.private() and not force:
                 return
             log.info("Says: %s", text)
             if not force:
-                await self.ha.wait_for(lambda: not self.eye_busy(), 30)
-                await self.ha.wait_for(lambda: not self.speaker_busy(), 60)
-            data = {"media_player_entity_id": C.SPEAKER, "message": text, "cache": True}
+                if not reply:
+                    await self.ha.wait_for(lambda: not self.eye_busy(), 30)
+                await self.ha.wait_for(lambda: not self.speaker_busy(), 60 if not reply else 15)
+            data = {"media_player_entity_id": C.SPEAKER, "message": clean, "cache": True}
             if self.tts_language:
                 data["language"] = self.tts_language
             if self.tts_voice:
                 data["options"] = {"voice": self.tts_voice}
             # Routines script their own moves; privacy-mode farewells stay still.
             if not force and self.routine is None and self.s.on("speech_motion"):
-                await self.motion.prepare(self.tts_entity, data, self.s.num("speech_motion_amount") / 100)
+                await self.motion.prepare(self.tts_entity, data, self.s.num("speech_motion_amount") / 100, cues)
             if not await self.ha.call("tts.speak", data, {"entity_id": self.tts_entity}):
                 return
             await self.ha.wait_for(self.speaker_busy, 8)

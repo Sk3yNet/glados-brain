@@ -169,6 +169,8 @@ async def main():
         "binary_sensor.office_glados_base_glados_sees_face": "off",
         "sensor.office_glados_eye_heard": "",
         "switch.office_glados_eye_skip_next_reply": "off",
+        "switch.office_glados_eye_brain_voices_reply": "off",
+        "switch.office_glados_eye_replies_through_brain": "off",
         "switch.office_glados_eye_mute_wake_word": "off",
         "switch.office_glados_eye_camera": "on",
         "select.glados_eye_assistant": "glaDOS",
@@ -361,6 +363,42 @@ async def main():
     for b in [o for o in gc.get_objects() if isinstance(o, M.SpeechMotion)]:
         b._supported = None
 
+    # Stage directions: split, timed, never spoken.
+    from brain import gestures as G
+    clean, cues = G.split_cues("[lean_in] Oh. It's you. *sighs* I had hoped [dance] for someone [Look Away] else.")
+    check("cues stripped from the line", clean == "Oh. It's you. I had hoped for someone else.")
+    check("known cues kept, unknown dropped", [n for _, n in cues] == ["lean_in", "sigh", "look_away"])
+    check("every gesture stays within its limits", all(abs(v) <= G.LIMITS.get(c, 100) for g in G.GESTURES.values() for _, c, v in g.frames))
+
+    # Acted replies: the eye's reply event goes through the brain.
+    check("eye told to wait for the brain", STATES["switch.office_glados_eye_replies_through_brain"]["state"] == "on")
+    await set_state("switch.office_glados_eye_skip_next_reply", "off")  # the eye resets it on each listen
+    n, n_m = len(said()), len(motions())
+    await fire("esphome.glados_reply", {"text": "[look_away] Your lights are on. You're welcome."})
+    await asyncio.sleep(2)
+    check("reply claimed from the eye", STATES["switch.office_glados_eye_brain_voices_reply"]["state"] == "on")
+    check("reply spoken without its cue", said()[n:] == ["Your lights are on. You're welcome."])
+    tl = M.parse(motions()[-1]) if len(motions()) > n_m else None
+    check("reply timeline has the gesture", tl is not None and any(c == "p" and abs(v) >= 30 for _, c, v in tl.events))
+    await set_state("switch.office_glados_eye_brain_voices_reply", "off")
+    # A voice trigger owns this reply: the brain leaves it alone.
+    await set_state("switch.office_glados_eye_skip_next_reply", "on")
+    n = len(said())
+    await fire("esphome.glados_reply", {"text": "Fine."})
+    await asyncio.sleep(1)
+    check("skipped reply not voiced", len(said()) == n and STATES["switch.office_glados_eye_brain_voices_reply"]["state"] == "off")
+    await set_state("switch.office_glados_eye_skip_next_reply", "off")
+    # Switch off: the eye stops waiting and the brain ignores replies.
+    await handle_call("input_boolean", "turn_off", {}, {"entity_id": "input_boolean.glados_acted_replies"})
+    await asyncio.sleep(0.5)
+    await fire("esphome.glados_reply", {"text": "Fine."})
+    await asyncio.sleep(1)
+    check("acted replies off: eye plays its own", STATES["switch.office_glados_eye_replies_through_brain"]["state"] == "off" and len(said()) == n)
+    await handle_call("input_boolean", "turn_on", {}, {"entity_id": "input_boolean.glados_acted_replies"})
+    await asyncio.sleep(0.5)
+    # Her own lines with stage directions.
+    check("tagged lines exist", any("[" in x for x in L.PRINT_START + L.TIMER_NAG))
+
     # Reluctant timer.
     import brain.features.timer as T
     check("parse 5 minutes", T.parse_duration("set a timer for 5 minutes") == 300)
@@ -420,6 +458,8 @@ async def main():
     await asyncio.sleep(2)
     check("farewell said", any(s in L.SHUTDOWN for s in said()))
     check("offended on wake", any(s in L.WAKE_OFFENDED for s in said()))
+
+    check("nothing she said had a stage direction in it", not any("[" in x or "*" in x for x in said()))
 
     print("\nShe said:")
     for s in said():
