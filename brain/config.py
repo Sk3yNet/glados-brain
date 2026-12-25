@@ -31,6 +31,11 @@ SATELLITE = env("SATELLITE", "assist_satellite.glados_eye_assist_satellite")
 PAN = env("PAN", "number.glados_base_glados_pan_servo_control")
 NOD = env("NOD", "number.glados_base_glados_nod_servo_control")
 MOVE_SPEED = env("MOVE_SPEED", "number.office_glados_base_glados_move_speed")
+# Speech motion: the base firmware's ESPHome action that takes a timeline
+# (empty = off), and how far ahead of the sound servo moves are sent (ms) to
+# make up for the base's smoothing lag.
+MOTION_ACTION = env("MOTION_ACTION", "esphome.glados_base_play_motion")
+MOTION_LEAD_MS = int(env("MOTION_LEAD_MS", "100"))
 LAMP = env("LAMP", "light.glados_base_glados_light")
 ROPE = env("ROPE", "light.glados_base_glados_rope")
 FACE = env("FACE", "binary_sensor.office_glados_base_glados_sees_face")
@@ -42,8 +47,15 @@ PERSON_SEEN_EVENT = env("PERSON_SEEN_EVENT", "glados_person_seen")
 HEARD = env("HEARD", "sensor.office_glados_eye_heard")
 SKIP_REPLY = env("SKIP_REPLY", "switch.office_glados_eye_skip_next_reply")
 
+# Acted replies: the eye's event carrying her reply text, the switch the brain
+# turns on to voice a reply itself, and the eye's "wait for the brain" switch.
+REPLY_EVENT = env("REPLY_EVENT", "esphome.glados_reply")
+BRAIN_REPLY = env("BRAIN_REPLY", "switch.office_glados_eye_brain_voices_reply")
+REPLY_VIA_BRAIN = env("REPLY_VIA_BRAIN", "switch.office_glados_eye_replies_through_brain")
+
 # Switches the privacy mode flips (and puts back afterwards).
 MUTE_WAKE = env("MUTE_WAKE", "switch.office_glados_eye_mute_wake_word")
+CAMERA = env("CAMERA", "switch.office_glados_eye_camera")
 FOLLOW_UP = env("FOLLOW_UP", "switch.office_glados_eye_follow_up_listening")
 TRACKING = env("TRACKING", "switch.office_glados_base_glados_face_tracking")
 REST_NOW = env("REST_NOW", "button.office_glados_base_glados_rest_now")

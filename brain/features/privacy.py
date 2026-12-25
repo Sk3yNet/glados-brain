@@ -3,7 +3,7 @@
 While input_boolean.glados_privacy_mode is on:
 - the eye's wake word is muted and follow-up listening is off, so she hears nothing
 - her speaker is muted and anything playing is stopped
-- face tracking is off and she goes to her rest pose
+- the eye's camera is off, face tracking is off and she goes to her rest pose
 - the brain says nothing, moves nothing and starts no routine
 
 It holds through restarts: whenever the brain connects, or the eye or base
@@ -25,9 +25,9 @@ log = logging.getLogger("privacy")
 
 SAVED = os.path.join(C.DATA_DIR, "privacy_saved.json")
 # entity -> state it must have during privacy
-WANT = {C.MUTE_WAKE: "on", C.FOLLOW_UP: "off", C.TRACKING: "off"}
+WANT = {C.MUTE_WAKE: "on", C.FOLLOW_UP: "off", C.TRACKING: "off", C.CAMERA: "off"}
 # what to put back if we never saw the real state (device was offline)
-FALLBACK = {C.MUTE_WAKE: "off", C.FOLLOW_UP: "on", C.TRACKING: "on", "speaker_muted": False}
+FALLBACK = {C.MUTE_WAKE: "off", C.FOLLOW_UP: "on", C.TRACKING: "on", C.CAMERA: "on", "speaker_muted": False}
 
 
 class Privacy:
@@ -85,7 +85,7 @@ class Privacy:
         await self.timer.cancel(quiet=True)
         if self.s.on("dramatic_shutdown") and self.ha.available(C.SPEAKER):
             # Ears first, so nothing is heard after the switch flips; then the speech.
-            for eid in (C.MUTE_WAKE, C.FOLLOW_UP):
+            for eid in (C.MUTE_WAKE, C.FOLLOW_UP, C.CAMERA):
                 await self.set_switch(eid, WANT[eid])
             if self.ha.state(C.SPEAKER) in ("playing", "buffering", "paused"):
                 await self.ha.call("media_player.media_stop", {}, {"entity_id": C.SPEAKER}, quiet=True)

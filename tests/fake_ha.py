@@ -17,6 +17,9 @@ CLIENTS: list[web.WebSocketResponse] = []
 CALLS: list[tuple[str, dict]] = []
 HELPERS: dict[str, list[dict]] = {}
 EVENTS: list[tuple[str, dict]] = []
+# Actions the fake offers beyond the built-ins (the base's speech-motion action).
+SERVICES: dict[str, dict] = {"esphome": {"glados_base_play_motion": {}}}
+TTS_FETCHES: list[dict] = []
 
 
 def now():
@@ -94,6 +97,8 @@ async def ws_handler(request):
             res = list(STATES.values())
         elif t == "fire_event":
             EVENTS.append((m["event_type"], m.get("event_data", {})))
+        elif t == "get_services":
+            res = SERVICES
         elif t == "call_service":
             await handle_call(m["domain"], m["service"], m.get("service_data", {}), m.get("target"))
         elif t == "assist_pipeline/pipeline/list":
@@ -129,10 +134,29 @@ def said():
     return [c[1]["message"] for c in CALLS if c[0] == "tts.speak"]
 
 
+async def rest_tts_get_url(request):
+    body = await request.json()
+    TTS_FETCHES.append(body)
+    return web.json_response({"url": "http://127.0.0.1:18123/api/tts_proxy/abc.wav", "path": "/api/tts_proxy/abc.wav"})
+
+
+async def rest_tts_proxy(request):
+    from tests.speech_wav import fake_speech
+    return web.Response(body=fake_speech(), content_type="audio/wav")
+
+
+def motions():
+    return [c[1]["timeline"] for c in CALLS if c[0] == "esphome.glados_base_play_motion"]
+
+
 async def main():
+    import shutil
+    shutil.rmtree("/tmp/brain-data", ignore_errors=True)  # start clean every run
     app = web.Application()
     app.router.add_get("/api/websocket", ws_handler)
     app.router.add_post("/api/states/{eid}", rest_state)
+    app.router.add_post("/api/tts_get_url", rest_tts_get_url)
+    app.router.add_get("/api/tts_proxy/{name}", rest_tts_proxy)
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", 18123).start()
@@ -148,7 +172,10 @@ async def main():
         "binary_sensor.office_glados_base_glados_sees_face": "off",
         "sensor.office_glados_eye_heard": "",
         "switch.office_glados_eye_skip_next_reply": "off",
+        "switch.office_glados_eye_brain_voices_reply": "off",
+        "switch.office_glados_eye_replies_through_brain": "off",
         "switch.office_glados_eye_mute_wake_word": "off",
+        "switch.office_glados_eye_camera": "on",
         "select.glados_eye_assistant": "glaDOS",
         "switch.office_glados_eye_follow_up_listening": "on",
         "switch.office_glados_base_glados_face_tracking": "on",
@@ -306,6 +333,75 @@ async def main():
     speaks = [c for c in CALLS if c[0] == "tts.speak"]
     check("speaks with the glaDOS pipeline voice", speaks and all(c[1].get("options", {}).get("voice") == "glados" and c[1].get("language") == "en_US" for c in speaks))
 
+    # Speech motion: a timeline goes to the base just before each line.
+    from brain import motion as M
+    check("speech motion helpers created", STATES.get("input_boolean.glados_speech_motion", {}).get("state") == "on"
+          and "input_number.glados_speech_motion_amount" in STATES)
+    check("timeline sent with speech", len(motions()) > 0)
+    order = [c[0] for c in CALLS if c[0] in ("tts.speak", "esphome.glados_base_play_motion")]
+    check("timeline goes before its line", order and order[0] == "esphome.glados_base_play_motion"
+          and all(order[i] == "tts.speak" for i in range(1, len(order), 2)))
+    check("audio fetched with the same voice", TTS_FETCHES and all(f.get("options", {}).get("voice") == "glados" and f["engine_id"] == "tts.piper" for f in TTS_FETCHES))
+    tl = M.parse(motions()[-1])
+    times = [e[0] for e in tl.events]
+    check("timeline sorted and within limits", times == sorted(times) and len(tl.events) <= M.MAX_EVENTS
+          and len(motions()[-1]) <= M.MAX_CHARS and all(abs(v) <= M.LIMITS.get(c.lower(), 100) for _, c, v in tl.events if c != "l"))
+    check("timeline nods and moves the lamp", {"n", "p", "l"} <= {c for _, c, _ in tl.events} and tl.duration_ms > 4000)
+    n_m, n = len(motions()), len(said())
+    await handle_call("input_boolean", "turn_off", {}, {"entity_id": "input_boolean.glados_speech_motion"})
+    await set_state("input_button.glados_mutter_now", now())
+    await asyncio.sleep(3)
+    check("speech motion switch off: speaks, no timeline", len(said()) > n and len(motions()) == n_m)
+    await handle_call("input_boolean", "turn_on", {}, {"entity_id": "input_boolean.glados_speech_motion"})
+    # Base firmware without the action: she still speaks, nothing is fetched.
+    SERVICES.pop("esphome")
+    import gc
+    for b in [o for o in gc.get_objects() if isinstance(o, M.SpeechMotion)]:
+        b._supported = None
+    n_f, n = len(TTS_FETCHES), len(said())
+    await set_state("input_button.glados_mutter_now", now())
+    await asyncio.sleep(3)
+    check("old base firmware: speaks without motion", len(said()) > n and len(TTS_FETCHES) == n_f)
+    SERVICES["esphome"] = {"glados_base_play_motion": {}}
+    for b in [o for o in gc.get_objects() if isinstance(o, M.SpeechMotion)]:
+        b._supported = None
+
+    # Stage directions: split, timed, never spoken.
+    from brain import gestures as G
+    clean, cues = G.split_cues("[lean_in] Oh. It's you. *sighs* I had hoped [dance] for someone [Look Away] else.")
+    check("cues stripped from the line", clean == "Oh. It's you. I had hoped for someone else.")
+    check("known cues kept, unknown dropped", [n for _, n in cues] == ["lean_in", "sigh", "look_away"])
+    check("every gesture stays within its limits", all(abs(v) <= G.LIMITS.get(c, 100) for g in G.GESTURES.values() for _, c, v in g.frames))
+
+    # Acted replies: the eye's reply event goes through the brain.
+    check("eye told to wait for the brain", STATES["switch.office_glados_eye_replies_through_brain"]["state"] == "on")
+    await set_state("switch.office_glados_eye_skip_next_reply", "off")  # the eye resets it on each listen
+    n, n_m = len(said()), len(motions())
+    await fire("esphome.glados_reply", {"text": "[look_away] Your lights are on. You're welcome."})
+    await asyncio.sleep(2)
+    check("reply claimed from the eye", STATES["switch.office_glados_eye_brain_voices_reply"]["state"] == "on")
+    check("reply spoken without its cue", said()[n:] == ["Your lights are on. You're welcome."])
+    tl = M.parse(motions()[-1]) if len(motions()) > n_m else None
+    check("reply timeline has the gesture", tl is not None and any(c == "p" and abs(v) >= 30 for _, c, v in tl.events))
+    await set_state("switch.office_glados_eye_brain_voices_reply", "off")
+    # A voice trigger owns this reply: the brain leaves it alone.
+    await set_state("switch.office_glados_eye_skip_next_reply", "on")
+    n = len(said())
+    await fire("esphome.glados_reply", {"text": "Fine."})
+    await asyncio.sleep(1)
+    check("skipped reply not voiced", len(said()) == n and STATES["switch.office_glados_eye_brain_voices_reply"]["state"] == "off")
+    await set_state("switch.office_glados_eye_skip_next_reply", "off")
+    # Switch off: the eye stops waiting and the brain ignores replies.
+    await handle_call("input_boolean", "turn_off", {}, {"entity_id": "input_boolean.glados_acted_replies"})
+    await asyncio.sleep(0.5)
+    await fire("esphome.glados_reply", {"text": "Fine."})
+    await asyncio.sleep(1)
+    check("acted replies off: eye plays its own", STATES["switch.office_glados_eye_replies_through_brain"]["state"] == "off" and len(said()) == n)
+    await handle_call("input_boolean", "turn_on", {}, {"entity_id": "input_boolean.glados_acted_replies"})
+    await asyncio.sleep(0.5)
+    # Her own lines with stage directions.
+    check("tagged lines exist", any("[" in x for x in L.PRINT_START + L.TIMER_NAG))
+
     # Reluctant timer.
     import brain.features.timer as T
     check("parse 5 minutes", T.parse_duration("set a timer for 5 minutes") == 300)
@@ -336,6 +432,7 @@ async def main():
     await asyncio.sleep(1)
     check("privacy mutes wake word", STATES["switch.office_glados_eye_mute_wake_word"]["state"] == "on")
     check("privacy stops follow-up", STATES["switch.office_glados_eye_follow_up_listening"]["state"] == "off")
+    check("privacy turns the camera off", STATES["switch.office_glados_eye_camera"]["state"] == "off")
     check("privacy stops tracking", STATES["switch.office_glados_base_glados_face_tracking"]["state"] == "off")
     check("privacy mutes speaker", STATES["media_player.glados_base_glados_speakers"]["attributes"].get("is_volume_muted") is True)
     check("privacy rests her", any(c[0] == "button.press" for c in CALLS))
@@ -358,11 +455,14 @@ async def main():
     await asyncio.sleep(1)
     check("privacy off restores wake word", STATES["switch.office_glados_eye_mute_wake_word"]["state"] == "off")
     check("privacy off restores follow-up", STATES["switch.office_glados_eye_follow_up_listening"]["state"] == "on")
+    check("privacy off turns the camera on", STATES["switch.office_glados_eye_camera"]["state"] == "on")
     check("privacy off restores tracking", STATES["switch.office_glados_base_glados_face_tracking"]["state"] == "on")
     check("privacy off unmutes", STATES["media_player.glados_base_glados_speakers"]["attributes"].get("is_volume_muted") is False)
     await asyncio.sleep(2)
     check("farewell said", any(s in L.SHUTDOWN for s in said()))
     check("offended on wake", any(s in L.WAKE_OFFENDED for s in said()))
+
+    check("nothing she said had a stage direction in it", not any("[" in x or "*" in x for x in said()))
 
     print("\nShe said:")
     for s in said():
