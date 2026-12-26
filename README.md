@@ -86,6 +86,7 @@ to the base over UDP for tracking, with or without Home Assistant. With
 | `input_number.glados_face_match_threshold` | How sure she must be to call a name (default 0.42; raise it if she mixes people up) |
 
 Privacy mode (`input_boolean.glados_privacy_mode`) stops it reading the camera at all, for tracking and recognition.
+With `HA_URL` set it also waits to read that switch before its first snapshot, and keeps the last known setting while Home Assistant restarts.
 Face crops and fingerprints are kept in the stack's `glados_vision_data`
 volume on the server; logs say only "known"/"unknown". Test:
 `MODEL_DIR=models python -m tests.fake_vision a.jpg b.jpg` (two face photos).

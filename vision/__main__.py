@@ -76,6 +76,8 @@ class Vision:
         self.published: tuple | None = None
         self.published_at = 0.0
         self.faces_now = 0
+        self.ha_loaded = False  # HA's states have been read at least once
+        self.private: bool | None = None  # last known Privacy mode
         if self.ha:
             self.ha.on_connect(self.on_connect)
             self.ha.listen(LEARN, self.on_learn)
@@ -84,6 +86,7 @@ class Vision:
 
     # ---------- Home Assistant ----------
     async def on_connect(self) -> None:
+        self.ha_loaded = True
         for domain, cfg, initial in HELPERS:
             eid = f"{domain}." + cfg["name"].lower().replace(" ", "_")
             if eid in self.ha.states:
@@ -104,7 +107,21 @@ class Vision:
         return self.ha.state(SWITCH) != "off"  # missing helper = on
 
     def privacy(self) -> bool:
-        return bool(self.ha) and self.ha.is_on(PRIVACY)
+        """True = don't touch the camera.
+
+        With HA configured, stay private until its states have been read, and
+        keep the last known answer while HA is down or restarting.
+        """
+        if not self.ha:
+            return False
+        if not self.ha_loaded:
+            return True
+        s = self.ha.state(PRIVACY)
+        if s in ("on", "off"):
+            self.private = s == "on"
+        elif self.private is None:
+            return s is not None  # no such helper (no brain) = off; not ready yet = private
+        return self.private
 
     def threshold(self) -> float:
         return self.ha.num(THRESHOLD, DEFAULT_THRESHOLD) if self.ha else DEFAULT_THRESHOLD
@@ -227,6 +244,12 @@ class Vision:
             while True:
                 t0 = time.monotonic()
                 if self.privacy():
+                    if not self.ha_loaded:
+                        if mode != "waiting":
+                            log.info("Waiting for Home Assistant's Privacy mode before using the camera")
+                            mode = "waiting"
+                        await asyncio.sleep(0.25)
+                        continue
                     # Privacy mode: don't even look.
                     if mode != "privacy":
                         log.info("Privacy mode: camera ignored")

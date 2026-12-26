@@ -21,6 +21,7 @@ from aiohttp import web
 from tests import fake_ha as H
 
 FRAME = {"jpg": b""}
+HITS = [0]  # snapshots pulled from the eye
 UDP: list[str] = []
 
 
@@ -58,6 +59,7 @@ def variants(img, n, seed):
 
 
 async def eye(request):
+    HITS[0] += 1
     return web.Response(body=FRAME["jpg"], content_type="image/jpeg")
 
 
@@ -91,7 +93,7 @@ async def main():
     await web.TCPSite(runner, "127.0.0.1", 18124).start()
     loop = asyncio.get_running_loop()
     await loop.create_datagram_endpoint(Udp, local_addr=("127.0.0.1", 18599), family=socket.AF_INET)
-    H.STATES["input_boolean.glados_privacy_mode"] = {"entity_id": "input_boolean.glados_privacy_mode", "state": "off", "attributes": {}}
+    H.STATES["input_boolean.glados_privacy_mode"] = {"entity_id": "input_boolean.glados_privacy_mode", "state": "on", "attributes": {}}
 
     data = tempfile.mkdtemp()
     os.environ.update(HA_URL="http://127.0.0.1:18124", HA_TOKEN="test", EYE_SNAPSHOT_URL="http://127.0.0.1:18124/eye",
@@ -99,6 +101,15 @@ async def main():
                       DATA_DIR=data, LEARN_SAMPLES="10", LEARN_SECONDS="25")
     sys.path.insert(0, os.getcwd())
     from vision import __main__ as V
+
+    made = []  # the running Vision, so the test can reach its HA client
+
+    class Vision(V.Vision):
+        def __init__(self):
+            super().__init__()
+            made.append(self)
+
+    V.Vision = Vision
 
     ok = True
 
@@ -136,6 +147,14 @@ async def main():
 
     check("helpers created", await until(lambda: "input_button.glados_face_learn" in H.STATES, 10))
     check("recognition switch on", H.STATES["input_boolean.glados_face_recognition"]["state"] == "on")
+    await asyncio.sleep(1.5)
+    check("started in privacy: camera never touched", HITS[0] == 0)
+    privacy = H.STATES.pop("input_boolean.glados_privacy_mode")
+    made[0].ha.states.pop("input_boolean.glados_privacy_mode", None)
+    await asyncio.sleep(1.5)
+    check("privacy setting missing (HA restarting): still private", HITS[0] == 0)
+    H.STATES["input_boolean.glados_privacy_mode"] = privacy
+    await H.set_state("input_boolean.glados_privacy_mode", "off")
     check("unknown face is a stranger", await until(lambda: sees() == "stranger", 10))
     check("stranger event", any(e[1]["stranger"] for e in H.EVENTS))
     check("tracking packets sent", any(p.startswith("GLV1 tok 1 ") for p in UDP))
