@@ -302,6 +302,14 @@ async def main():
     from brain.gestures import name_of, split_cues
     mutters = sum(L.MUTTER.values(), [])
     check("mutter", any(split_cues(m)[0] in said() for m in mutters))
+    L._unsaid.clear()  # start every list on a fresh round
+    ok_round = ok_row = True
+    for ls in L.MUTTER.values():
+        said_lines = [L.pick(ls) for _ in range(len(ls) * 50)]
+        ok_round &= all(len(set(said_lines[i:i + len(ls)])) == len(ls) for i in range(0, len(said_lines), len(ls)))
+        ok_row &= all(a != b for a, b in zip(said_lines, said_lines[1:]))
+    check("every mutter used before any repeats", ok_round)
+    check("no mutter twice in a row", ok_row)
     check("mutter gestures all exist", all(name_of(c) for m in mutters for c in re.findall(r"\[(.*?)\]", m)))
 
     # Face greetings.

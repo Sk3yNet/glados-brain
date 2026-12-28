@@ -1,4 +1,5 @@
-"""Everything she says. Add or change lines here; each list is picked at random.
+"""Everything she says. Add or change lines here; each list plays in random
+order, and no line repeats until the whole list has been used.
 
 {part}, {name}, {away}, {task}, {time}, {minutes} are filled in where noted.
 Stage directions in square brackets ([nod], [look_away]...) are acted out and
@@ -7,9 +8,21 @@ never spoken; gestures.py lists the names she knows.
 
 import random
 
+_unsaid: dict[tuple[str, ...], list[str]] = {}  # list -> lines left this round
+_last: dict[tuple[str, ...], str] = {}
+
 
 def pick(lines: list[str], **kw) -> str:
-    return random.choice(lines).format(**kw)
+    """A random line, going through the whole list before any line repeats."""
+    key = tuple(lines)
+    left = _unsaid.get(key)
+    if not left:
+        left = _unsaid[key] = random.sample(lines, len(lines))
+        # A new round never opens with the line that closed the last one.
+        if len(left) > 1 and left[-1] == _last.get(key):
+            left[0], left[-1] = left[-1], left[0]
+    _last[key] = line = left.pop()
+    return line.format(**kw)
 
 
 # ---------- Print supervisor ----------
