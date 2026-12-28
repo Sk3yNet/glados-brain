@@ -7,6 +7,7 @@ runs the brain against it, plays a few scenarios and prints what she did.
 import asyncio
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 
@@ -141,8 +142,14 @@ async def rest_tts_get_url(request):
 
 
 async def rest_tts_proxy(request):
+    # Like HA: MP3 unless the request asked for WAV, and a streamed WAV has
+    # no real sizes in its header.
+    if (TTS_FETCHES[-1].get("options") or {}).get("preferred_format") != "wav":
+        return web.Response(body=b"ID3" + bytes(2000), content_type="audio/mpeg")
     from tests.speech_wav import fake_speech
-    return web.Response(body=fake_speech(), content_type="audio/wav")
+    wav = bytearray(fake_speech())
+    wav[4:8] = wav[40:44] = b"\xff" * 4
+    return web.Response(body=bytes(wav), content_type="audio/wav")
 
 
 def motions():
@@ -292,7 +299,10 @@ async def main():
     # Mutter button.
     await set_state("input_button.glados_mutter_now", now())
     await asyncio.sleep(3)
-    check("mutter", any(s in sum(L.MUTTER.values(), []) for s in said()))
+    from brain.gestures import name_of, split_cues
+    mutters = sum(L.MUTTER.values(), [])
+    check("mutter", any(split_cues(m)[0] in said() for m in mutters))
+    check("mutter gestures all exist", all(name_of(c) for m in mutters for c in re.findall(r"\[(.*?)\]", m)))
 
     # Face greetings.
     STATES["sensor.glados_sees"] = {"entity_id": "sensor.glados_sees", "state": "nobody", "attributes": {}}

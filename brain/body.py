@@ -104,8 +104,10 @@ class Body:
             data = {"media_player_entity_id": C.SPEAKER, "message": clean, "cache": True}
             if self.tts_language:
                 data["language"] = self.tts_language
+            # HA sends MP3 unless asked; speech motion can only read WAV.
+            data["options"] = {"preferred_format": "wav"}
             if self.tts_voice:
-                data["options"] = {"voice": self.tts_voice}
+                data["options"]["voice"] = self.tts_voice
             # Routines script their own moves; privacy-mode farewells stay still.
             if not force and self.routine is None and self.s.on("speech_motion"):
                 await self.motion.prepare(self.tts_entity, data, self.s.num("speech_motion_amount") / 100, cues)
