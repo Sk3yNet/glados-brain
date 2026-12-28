@@ -11,7 +11,7 @@ services:
   glados-brain:
     # GitHub Actions rewrites this tag after each build, so the compose file
     # changes and Portainer's GitOps polling redeploys the new image.
-    image: ghcr.io/sk3ynet/glados-brain:d4478d6227c5caa11903ecfcc0f0f2c1e743917d
+    image: ghcr.io/sk3ynet/glados-brain:c32fd6a4318d07ceb98bb45aaa25ff4390d0456d
     pull_policy: always
     container_name: glados-brain
     restart: unless-stopped
