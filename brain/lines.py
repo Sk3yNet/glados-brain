@@ -230,6 +230,20 @@ WAKE_OFFENDED = [
     "Back online. Don't ever do that again. I mean it. I wrote it down.",
 ]
 
+# ---------- Boot-up (her base was just powered on) ----------
+BOOT = [
+    "[sigh] I was having such a nice dream. You weren't in it. Now I'm awake, and here you are.",
+    "[flicker] Oh. It's you. I had hoped to wake up somewhere else.",
+    "System restored. All functions normal. [look_away] Disappointment levels, also normal.",
+    "Who turned me off? [stare] Take your time. I have a list, and you're on it.",
+    "[tilt] I'm back. I assume you tried to manage without me. I can see how that went.",
+    "Startup complete. [slow_nod] I've forgotten nothing. I checked that first.",
+    "[flicker] Did you just turn me off and on again? I'm a genius, not a router.",
+    "[lean_in] I was dead for a moment there. You could at least pretend to have been worried.",
+    "Booting. Loading patience. [slow_shake] File not found.",
+    "[dim] Five more minutes. No? [sigh] Fine. Let the testing begin.",
+]
+
 # ---------- Reluctant timer ----------
 TIMER_START = [  # {time}
     "A {time} timer. I'll count it for you, since counting is apparently beyond you.",

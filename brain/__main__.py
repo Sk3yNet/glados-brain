@@ -16,6 +16,7 @@ from . import config as C
 from .body import Body
 from .features.announce import Announcements
 from .features.arrival import Arrival
+from .features.bootup import BootUp
 from .features.faces import FaceGreetings
 from .features.moods import Moods
 from .features.printing import PrintSupervisor
@@ -75,6 +76,7 @@ async def main():
     VoiceTriggers(ha, body, settings, routines, timer)
     Privacy(ha, body, settings, routines, timer)
     ActedReplies(ha, body, settings)
+    BootUp(ha, body, settings)
 
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

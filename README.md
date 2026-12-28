@@ -23,6 +23,7 @@ only through Home Assistant, so changing her never needs a firmware build.
 | Reluctant timer | `input_boolean.glados_reluctant_timer` + `timer.glados_timer` | "Set a timer for 10 minutes", "how much time is left", "cancel the timer", "stop" when it rings. She comments along the way |
 | Speech motion | `input_boolean.glados_speech_motion` + `input_number.glados_speech_motion_amount` | She nods on stressed syllables, shifts her head between phrases and her lamp glows with her voice. Needs the base's `play_motion` firmware action; without it she just speaks |
 | Acted replies | `input_boolean.glados_acted_replies` | Her conversation answers go through the brain: stage directions the LLM writes (`[lean_in] Oh. It's you.`) are stripped, acted out in time with the words, and the rest gets speech motion. Needs the eye's `glados_reply` event firmware; if the brain is down the eye plays the reply itself after 1.5 s |
+| Boot lines | `input_boolean.glados_boot_lines` | A complaint when her base has just been powered on. Not after a Wi-Fi dropout or a restart of this service |
 | Quiet hours | `input_boolean.glados_quiet_hours` + start/end numbers | Silences everything she says on her own except the water alert |
 
 The brain creates these helpers in Home Assistant on first start.

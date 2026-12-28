@@ -84,9 +84,26 @@ def parse(s: str) -> Timeline:
 
 # ---------------- audio analysis ----------------
 
+def fix_streamed_header(wav: bytes) -> bytes:
+    """Streamed WAV (Piper through HA) says its audio is 0 or 4 GB long, because
+    the length wasn't known yet. Write in the real sizes so wave can read it."""
+    if wav[:4] != b"RIFF" or wav[8:12] != b"WAVE":
+        return wav
+    pos = 12
+    while pos + 8 <= len(wav):
+        size = int.from_bytes(wav[pos + 4:pos + 8], "little")
+        rest = len(wav) - pos - 8
+        if wav[pos:pos + 4] == b"data":
+            if size == 0 or size > rest:
+                size = rest
+            return b"RIFF" + (len(wav) - 8).to_bytes(4, "little") + wav[8:pos + 4] + size.to_bytes(4, "little") + wav[pos + 8:]
+        pos += 8 + size + (size & 1)
+    return wav
+
+
 def envelope(wav_bytes: bytes) -> tuple[list[float], int]:
     """Loudness per 20 ms frame (0..~1.5, 1 = a loud syllable) and the length in ms."""
-    with wave.open(io.BytesIO(wav_bytes)) as w:
+    with wave.open(io.BytesIO(fix_streamed_header(wav_bytes))) as w:
         ch, width, rate, n = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
         raw = w.readframes(n)
     if width != 2:
@@ -293,13 +310,15 @@ class SpeechMotion:
             tl = from_wav(wav, amount, C.MOTION_LEAD_MS, seed=hash(data.get("message")),
                           text_len=len(data.get("message") or ""), cues=cues)
             if not tl.events:
+                log.info("No motion made from %d bytes of audio, speaking without it", len(wav))
                 return False
             text = tl.encode()
             ok = await self.ha.call(C.MOTION_ACTION, {"timeline": text}, quiet=True)
             if not ok:
+                log.warning("The base didn't take the motion timeline (%d events)", len(tl.events))
                 self._supported = False  # firmware rolled back? check again later
                 return False
-            log.debug("Motion: %d events over %.1f s", len(tl.events), tl.duration_ms / 1000)
+            log.info("Motion: %d events over %.1f s", len(tl.events), tl.duration_ms / 1000)
             return True
         except Exception as e:
             log.warning("Speech motion skipped: %s", e)

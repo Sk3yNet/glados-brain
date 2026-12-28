@@ -39,6 +39,7 @@ MOTION_LEAD_MS = int(env("MOTION_LEAD_MS", "100"))
 LAMP = env("LAMP", "light.glados_base_glados_light")
 ROPE = env("ROPE", "light.glados_base_glados_rope")
 FACE = env("FACE", "binary_sensor.office_glados_base_glados_sees_face")
+PERFORMING = env("PERFORMING", "binary_sensor.office_glados_base_glados_performing")
 # Face recognition (glados-vision): who she sees, and the event when someone appears.
 SEES = env("SEES", "sensor.glados_sees")
 PERSON_SEEN_EVENT = env("PERSON_SEEN_EVENT", "glados_person_seen")

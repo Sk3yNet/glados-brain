@@ -142,13 +142,13 @@ async def rest_tts_get_url(request):
 
 
 async def rest_tts_proxy(request):
-    # Like HA: MP3 unless the request asked for WAV, and a streamed WAV has
-    # no real sizes in its header.
+    # Like HA: MP3 unless the request asked for WAV, and Piper's streamed WAV
+    # says it has no audio in it (the length wasn't known yet).
     if (TTS_FETCHES[-1].get("options") or {}).get("preferred_format") != "wav":
         return web.Response(body=b"ID3" + bytes(2000), content_type="audio/mpeg")
     from tests.speech_wav import fake_speech
     wav = bytearray(fake_speech())
-    wav[4:8] = wav[40:44] = b"\xff" * 4
+    wav[4:8], wav[40:44] = (36).to_bytes(4, "little"), bytes(4)
     return web.Response(body=bytes(wav), content_type="audio/wav")
 
 
@@ -383,6 +383,25 @@ async def main():
     SERVICES["esphome"] = {"glados_base_play_motion": {}}
     for b in [o for o in gc.get_objects() if isinstance(o, M.SpeechMotion)]:
         b._supported = None
+
+    # WAV headers as HA sends them: real sizes, unknown as 0, unknown as 4 GB.
+    from tests.speech_wav import fake_speech
+    wav = fake_speech()
+    want = M.from_wav(wav, seed=1).encode()
+    check("streamed WAV headers give the same motion", len(want) > 100 and all(
+        M.from_wav(wav[:4] + r + wav[8:40] + d + wav[44:], seed=1).encode() == want
+        for r, d in (((36).to_bytes(4, "little"), bytes(4)), (b"\xff" * 4, b"\xff" * 4))))
+
+    # Boot-up lines: a reboot, not a Wi-Fi dropout.
+    boot = {split_cues(b)[0] for b in L.BOOT}
+    perf = "binary_sensor.office_glados_base_glados_performing"
+    for back, expect in (("off", 0), ("unknown", 1), ("unknown", 1)):
+        await set_state(perf, "unavailable")
+        await asyncio.sleep(0.2)
+        await set_state(perf, back)
+        await asyncio.sleep(8)
+        check(f"boot line count after coming back {back}", len([s for s in said() if s in boot]) == expect)
+    check("boot gestures all exist", all(name_of(c) for b in L.BOOT for c in re.findall(r"\[(.*?)\]", b)))
 
     # Stage directions: split, timed, never spoken.
     from brain import gestures as G
