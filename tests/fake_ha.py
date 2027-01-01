@@ -200,7 +200,7 @@ async def main():
         STATES[k] = {"entity_id": k, "state": v, "attributes": {"brightness": 128} if k.startswith("light.glados_base_glados_light") else {},
                      "last_changed": now(), "last_updated": now()}
 
-    os.environ.update(HA_URL="http://127.0.0.1:18123", HA_TOKEN="test", DATA_DIR="/tmp/brain-data", PEOPLE="Alice=device_tracker.alice_phone,Bob=device_tracker.bob_phone", LOG_LEVEL="INFO", VORON="sensor.myprinter", WATER="binary_sensor.leak_sensor", INK="sensor.printer_black_ink,sensor.printer_color_ink", LAUNDRY="binary_sensor.glados_laundry", DOORBELL="binary_sensor.glados_doorbell", DOOR="binary_sensor.glados_door")
+    os.environ.update(HA_URL="http://127.0.0.1:18123", HA_TOKEN="test", DATA_DIR="/tmp/brain-data", PEOPLE="Alice=device_tracker.alice_phone,Bob=device_tracker.bob_phone", LOG_LEVEL="INFO", TTS_FILTER_PORT="18210", VORON="sensor.myprinter", WATER="binary_sensor.leak_sensor", INK="sensor.printer_black_ink,sensor.printer_color_ink", LAUNDRY="binary_sensor.glados_laundry", DOORBELL="binary_sensor.glados_doorbell", DOOR="binary_sensor.glados_door")
     sys.path.insert(0, os.getcwd())
     from brain import __main__ as brain_main
     from brain import lines as L
@@ -436,6 +436,28 @@ async def main():
     check("acted replies off: eye plays its own", STATES["switch.office_glados_eye_replies_through_brain"]["state"] == "off" and len(said()) == n)
     await handle_call("input_boolean", "turn_on", {}, {"entity_id": "input_boolean.glados_acted_replies"})
     await asyncio.sleep(0.5)
+    # The Assist voice (Wyoming TTS filter): cues never reach Piper.
+    from wyoming.client import AsyncTcpClient
+    from wyoming.info import Describe, Info
+    from wyoming.tts import Synthesize, SynthesizeVoice
+    from wyoming.audio import AudioChunk, AudioStart, AudioStop
+    async with AsyncTcpClient("127.0.0.1", 18210) as cli:
+        await cli.write_event(Describe().event())
+        info = Info.from_event(await cli.read_event())
+        check("filter voice describes itself", info.tts and info.tts[0].name == "glados-voice" and not info.tts[0].supports_synthesize_streaming)
+        await cli.write_event(Synthesize(text="[slow_nod] Fine. *sighs* I'll do it. [eye_roll]", voice=SynthesizeVoice(name="glados")).event())
+        got, audio = [], 0
+        while True:
+            ev = await asyncio.wait_for(cli.read_event(), 5)
+            got.append(ev.type)
+            if AudioChunk.is_type(ev.type):
+                audio += len(AudioChunk.from_event(ev).audio)
+            if AudioStop.is_type(ev.type) or ev.type == "error":
+                break
+    check("filter asked HA's Piper without the cues", TTS_FETCHES[-1]["message"] == "Fine. I'll do it." and TTS_FETCHES[-1]["engine_id"] == "tts.piper")
+    check("filter kept the pipeline's voice", TTS_FETCHES[-1]["options"].get("voice") == "glados")
+    check("filter streamed the audio", got[0] == "audio-start" and got[-1] == "audio-stop" and audio > 1000)
+
     # Her own lines with stage directions.
     check("tagged lines exist", any("[" in x for x in L.PRINT_START + L.TIMER_NAG))
 

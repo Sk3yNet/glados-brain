@@ -27,6 +27,7 @@ from .features.timer import ReluctantTimer
 from .features.voice import VoiceTriggers
 from .ha import HomeAssistant
 from .settings import Settings
+from .tts_filter import TtsFilter
 
 log = logging.getLogger("brain")
 
@@ -77,6 +78,7 @@ async def main():
     Privacy(ha, body, settings, routines, timer)
     ActedReplies(ha, body, settings)
     BootUp(ha, body, settings)
+    voice = TtsFilter(ha, body)
 
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -86,7 +88,7 @@ async def main():
         except NotImplementedError:
             pass
 
-    tasks = [asyncio.create_task(c) for c in (ha.run(), printing.run_obico(), moods.run())]
+    tasks = [asyncio.create_task(c) for c in (ha.run(), printing.run_obico(), moods.run(), voice.run())]
     updater = asyncio.create_task(watch_for_updates())
     stopper = asyncio.create_task(stop.wait())
     done, _ = await asyncio.wait([*tasks, updater, stopper], return_when=asyncio.FIRST_COMPLETED)

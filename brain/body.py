@@ -47,7 +47,11 @@ class Body:
             log.warning("No Assist pipeline with a voice found (wanted %r)", want)
             return
         engine = pipe["tts_engine"]
-        self.tts_entity = engine if engine.startswith("tts.") else f"tts.{engine}"
+        engine = engine if engine.startswith("tts.") else f"tts.{engine}"
+        # Her pipeline may speak through the brain's own filter voice; the brain
+        # strips cues itself, so it keeps using the real engine behind it.
+        if C.TTS_FILTER_NAME.replace("-", "_") not in engine:
+            self.tts_entity = engine
         self.tts_language = pipe.get("tts_language")
         if not C.TTS_VOICE:
             self.tts_voice = pipe.get("tts_voice")

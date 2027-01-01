@@ -63,6 +63,17 @@ never spoken. `brain/gestures.py` holds the 14 gestures and their limits;
 `python -c "from brain.gestures import prompt_text; print(prompt_text())"`
 prints the paragraph to add to her LLM's instructions.
 
+Her Assist voice (`brain/tts_filter.py`): replies that don't go through the
+brain (the Assist chat in the app or browser, or the eye's fallback audio)
+would go straight to Piper, which reads the cues aloud. The brain also runs a
+Wyoming text-to-speech server on port `TTS_FILTER_PORT` (default 10210,
+published by the stack; 0 = off) that strips the cues and gets the audio from
+`TTS_ENTITY` (tts.piper) through Home Assistant, same voice and cache. In HA:
+Settings > Devices & services > Add integration > Wyoming Protocol, host = the
+docker host, port 10210, then pick "glados-voice" as the text-to-speech engine
+of her Assist pipeline (same voice). The brain notices and keeps speaking its
+own lines through `TTS_ENTITY` directly.
+
 For acted replies the eye fires `esphome.glados_reply` (the reply text) at
 TTS start and waits up to 1.5 s for the brain to turn on its `Brain voices
 reply` switch before playing the pipeline's own audio. The brain keeps the
