@@ -23,6 +23,12 @@ LOG_LEVEL = env("LOG_LEVEL", "INFO")
 SPEAKER = env("SPEAKER", "media_player.glados_base_glados_speakers")
 TTS_ENTITY = env("TTS_ENTITY", "tts.piper")
 TTS_VOICE = env("TTS_VOICE")  # empty = the voice of her Assist pipeline
+# Her Assist voice without stage directions (brain/tts_filter.py): a Wyoming
+# TTS server on this port (0 = off) that strips [cues] and asks TTS_ENTITY for
+# the audio. Pick it as her pipeline's TTS engine in Home Assistant.
+TTS_FILTER_PORT = int(env("TTS_FILTER_PORT", "10210"))
+TTS_FILTER_NAME = env("TTS_FILTER_NAME", "glados-voice")
+TTS_FILTER_LANGUAGE = env("TTS_FILTER_LANGUAGE", "en_US")  # if her pipeline has none
 # Her voice comes from this Assist pipeline (name), else the one picked on the
 # eye's "Assistant" select, else HA's preferred pipeline.
 PIPELINE = env("PIPELINE")
