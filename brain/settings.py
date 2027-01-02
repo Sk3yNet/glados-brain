@@ -26,6 +26,10 @@ HELPERS: dict[str, tuple[str, str, dict]] = {
     "idle_mutterings": ("input_boolean", "GLaDOS Idle mutterings", {"icon": "mdi:comment-eye-outline", "initial": True}),
     "sings_still_alive": ("input_boolean", "GLaDOS Sings Still Alive", {"icon": "mdi:music-note", "initial": True}),
     "face_greetings": ("input_boolean", "GLaDOS Face greetings", {"icon": "mdi:face-recognition", "initial": True}),
+    # Also switches the cat detector in glados-vision.
+    "cat_greetings": ("input_boolean", "GLaDOS Cat greetings", {"icon": "mdi:cat", "initial": True}),
+    "cat_name": ("input_text", "GLaDOS Cat name", {"min": 0, "max": 40, "mode": "text", "icon": "mdi:cat"}),
+    "cat_greeting_gap": ("input_number", "GLaDOS Cat greeting gap", {"min": 10, "max": 720, "step": 5, "initial": 120, "mode": "box", "unit_of_measurement": "min", "icon": "mdi:cat"}),
     "dramatic_shutdown": ("input_boolean", "GLaDOS Dramatic shutdown", {"icon": "mdi:drama-masks", "initial": True}),
     "reluctant_timer": ("input_boolean", "GLaDOS Reluctant timer", {"icon": "mdi:timer-alert-outline", "initial": True}),
     # She moves with her own voice (needs the base's speech-motion firmware).

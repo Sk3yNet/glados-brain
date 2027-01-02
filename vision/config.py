@@ -35,6 +35,13 @@ MATCH_MARGIN = _f("MATCH_MARGIN", "0.05")                     # best must beat r
 # A "seen" event (for greetings) fires only after someone was out of view this long.
 AWAY_MINUTES = _f("AWAY_MINUTES", "10")
 
+# Cat spotting: one slow look every CAT_EVERY seconds; two hits within
+# CAT_WINDOW seconds mean the cat is really there.
+CAT_EVERY = _f("CAT_EVERY", "5")
+CAT_THRESHOLD = _f("CAT_THRESHOLD", "0.6")
+CAT_WINDOW = _f("CAT_WINDOW", "30")
+CAT_AWAY_MINUTES = _f("CAT_AWAY_MINUTES", "10")
+
 # Learning a face.
 LEARN_SAMPLES = int(os.environ.get("LEARN_SAMPLES") or 15)
 LEARN_SECONDS = _f("LEARN_SECONDS", "40")
@@ -43,6 +50,7 @@ LEARN_MIN_FACE = _f("LEARN_MIN_FACE_FRACTION", "0.08")
 MODEL_DIR = os.environ.get("MODEL_DIR", "/models")
 DETECT_MODEL = os.path.join(MODEL_DIR, "face_detection_yunet_2023mar.onnx")
 RECOG_MODEL = os.path.join(MODEL_DIR, "face_recognition_sface_2021dec.onnx")
+CAT_MODEL = os.path.join(MODEL_DIR, "object_detection_yolox_2022nov.onnx")
 # Face photos and face data. A Docker volume on this server; never in git.
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()

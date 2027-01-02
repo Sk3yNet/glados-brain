@@ -33,6 +33,8 @@ services:
       SCORE_THRESHOLD: ${SCORE_THRESHOLD:-0.7}
       # Minutes out of view before seeing someone again counts as an arrival.
       AWAY_MINUTES: ${AWAY_MINUTES:-10}
+      # How sure she must be that it's a cat (0..1).
+      CAT_THRESHOLD: ${CAT_THRESHOLD:-0.6}
     volumes:
       - glados_vision_data:/data
 

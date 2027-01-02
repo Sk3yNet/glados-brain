@@ -9,6 +9,9 @@ learned (SFace), and who she sees is published to Home Assistant:
     sensor.glados_sees          "Joe" / "Joe, Kelly" / "stranger" / "nobody" / "off"
     event  glados_person_seen   {name, stranger, away_minutes} on arrival in view
     sensor.glados_face_learning progress of learning a face
+With the brain's "GLaDOS Cat greetings" switch on, it also looks for a cat:
+    sensor.glados_sees_cat      "yes" / "no" / "off"
+    event  glados_cat_seen      {away_minutes} when the cat comes into view
 Tracking packet (one UDP datagram):
     GLV1 <token> <present 0|1> <x -1..1> <y -1..1> <size 0..1>
 """
@@ -28,12 +31,15 @@ import numpy as np
 from brain.ha import HomeAssistant, st
 
 from . import config as C
+from .cats import CatDetector, CatPresence
 from .faces import Gallery, Learner, Recognizer
 from .presence import Presence
 
 log = logging.getLogger("vision")
 
 PRIVACY = "input_boolean.glados_privacy_mode"  # owned by glados-brain
+CAT_SWITCH = "input_boolean.glados_cat_greetings"  # owned by glados-brain
+SEES_CAT = "sensor.glados_sees_cat"
 SWITCH = "input_boolean.glados_face_recognition"
 NAME = "input_text.glados_face_name"
 LEARN = "input_button.glados_face_learn"
@@ -67,6 +73,12 @@ class Vision:
         self.gallery = Gallery(C.DATA_DIR, self.rec)
         self.presence = Presence(C.RECOG_WINDOW, C.RECOG_HITS, C.STRANGER_WINDOW,
                                  C.STRANGER_HITS, C.AWAY_MINUTES)
+        self.cat_pool = ThreadPoolExecutor(max_workers=1)  # slow, so kept off the face thread
+        self.cat_detector: CatDetector | None = None
+        self.cat = CatPresence(C.CAT_THRESHOLD, C.CAT_WINDOW, C.CAT_AWAY_MINUTES)
+        self.cat_task: asyncio.Task | None = None
+        self.cat_next = 0.0
+        self.cat_published: tuple[str, float] | None = None
         self.detector = None
         self.det_size = None
         self.learner: Learner | None = None
@@ -98,6 +110,7 @@ class Vision:
                     await self.ha.call(f"{domain}.turn_on", target={"entity_id": eid}, quiet=True)
             except Exception as e:
                 log.warning("Couldn't create %s (is HA_TOKEN an admin's?): %s", eid, e)
+        self.cat_published = None
         self.published = None  # republish: REST states don't survive an HA restart
         await self.publish_learning(self.learn_status)
 
@@ -178,10 +191,58 @@ class Vision:
             "last_seen": {n: iso(t) for n, t in p.last_seen.items()},
         })
 
-    async def fire(self, ev: dict) -> None:
+    # ---------- the cat ----------
+    def cat_enabled(self) -> bool:
+        return bool(self.ha) and self.ha.state(CAT_SWITCH) == "on"
+
+    async def publish_cat(self, state: str) -> None:
+        if not (self.ha and self.ha.connected.is_set()):
+            return
+        now = time.monotonic()
+        if self.cat_published and self.cat_published[0] == state and now - self.cat_published[1] < 300:
+            return
+        self.cat_published = (state, now)
+        await self.ha.set_state(SEES_CAT, state, {"friendly_name": "GLaDOS Sees cat", "icon": "mdi:cat"})
+
+    def cat_score(self, jpeg: bytes) -> float:
+        if self.cat_detector is None:
+            self.cat_detector = CatDetector(C.CAT_MODEL)
+        return self.cat_detector.score(jpeg)
+
+    async def look_for_cat(self, jpeg: bytes) -> None:
+        try:
+            score = await asyncio.get_running_loop().run_in_executor(self.cat_pool, self.cat_score, jpeg)
+            if self.privacy() or not self.cat_enabled():
+                return  # switched off while looking
+            was = self.cat.here
+            ev = self.cat.update(score)
+            if self.cat.here != was:
+                log.info("Cat %s (score %.2f)", "in view" if self.cat.here else "gone", score)
+            await self.publish_cat("yes" if self.cat.here else "no")
+            if ev:
+                await self.fire(ev, "glados_cat_seen")
+        except Exception as e:
+            self.cat_next = time.monotonic() + 300
+            log.warning("Cat check failed, trying again in 5 minutes: %s", e)
+
+    async def step_cat(self, jpeg: bytes) -> None:
+        if not self.cat_enabled():
+            await self.cat_off()
+            return
+        now = time.monotonic()
+        if now < self.cat_next or (self.cat_task and not self.cat_task.done()):
+            return
+        self.cat_next = now + C.CAT_EVERY
+        self.cat_task = asyncio.create_task(self.look_for_cat(jpeg))
+
+    async def cat_off(self) -> None:
+        self.cat.clear()
+        await self.publish_cat("off")
+
+    async def fire(self, ev: dict, event: str = "glados_person_seen") -> None:
         if self.ha and self.ha.connected.is_set():
             try:
-                await self.ha.command({"type": "fire_event", "event_type": "glados_person_seen",
+                await self.ha.command({"type": "fire_event", "event_type": event,
                                        "event_data": ev})
             except Exception as e:
                 log.warning("fire_event failed: %s", e)
@@ -259,6 +320,7 @@ class Vision:
                         self.presence.clear()
                         self.learner = None
                     await self.publish("off")
+                    await self.cat_off()
                     await asyncio.sleep(1)
                     continue
                 recognize = self.enabled()
@@ -289,6 +351,7 @@ class Vision:
                     await asyncio.sleep(min(5.0, period * errors))
                     continue
 
+                await self.step_cat(data)
                 n += 1
                 if not faces:
                     self.send(0)

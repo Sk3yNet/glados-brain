@@ -1,9 +1,10 @@
 """Runs the vision service against a fake eye, a fake base and a fake HA.
 
-Run from the repo root, with the two models in ./models (see vision/Dockerfile
-for their URLs) and two face photos:
+Run from the repo root, with the three models in ./models (see vision/Dockerfile
+for their URLs) and two face
+photos plus one of a cat:
     pip install -r vision/requirements.txt
-    MODEL_DIR=models python -m tests.fake_vision person_a.jpg person_b.jpg
+    MODEL_DIR=models python -m tests.fake_vision person_a.jpg person_b.jpg cat.jpg
 Person A plays "Alice", person B plays "Bob". Photos stay on your machine.
 """
 
@@ -98,7 +99,7 @@ async def main():
     data = tempfile.mkdtemp()
     os.environ.update(HA_URL="http://127.0.0.1:18124", HA_TOKEN="test", EYE_SNAPSHOT_URL="http://127.0.0.1:18124/eye",
                       BASE_HOST="127.0.0.1", BASE_PORT="18599", GLADOS_VISION_TOKEN="tok", FPS="8",
-                      DATA_DIR=data, LEARN_SAMPLES="10", LEARN_SECONDS="25")
+                      DATA_DIR=data, LEARN_SAMPLES="10", LEARN_SECONDS="25", CAT_EVERY="1", CAT_AWAY_MINUTES="0.05")
     sys.path.insert(0, os.getcwd())
     from vision import __main__ as V
 
@@ -219,6 +220,34 @@ async def main():
     check("forgot Bob", await until(lambda: learning().startswith("Forgot Bob"), 5))
     check("known list updated", await until(
         lambda: H.STATES["sensor.glados_sees"]["attributes"]["known_faces"] == ["Alice"], 5))
+
+    # The cat. Off by default here: nothing creates the brain's switch.
+    def cat():
+        return (H.STATES.get("sensor.glados_sees_cat") or {}).get("state")
+
+    def cat_events():
+        return [e for e in H.EVENTS if e[0] == "glados_cat_seen"]
+
+    CAT = [cv2.imencode(".jpg", cv2.imread(sys.argv[3]))[1].tobytes()]
+    await show(CAT)
+    await asyncio.sleep(3)
+    check("no cat switch: never looks", cat() == "off" and not cat_events() and made[0].cat_detector is None)
+    await H.set_state("input_boolean.glados_cat_greetings", "on")
+    check("sees the cat", await until(lambda: cat() == "yes", 20))
+    check("one cat event", await until(lambda: len(cat_events()) == 1, 3))
+    UDP.clear()
+    await asyncio.sleep(3)
+    check("face tracking isn't held up", len(UDP) >= 12)
+    check("cat staying put: no second event", len(cat_events()) == 1)
+    await H.set_state("input_boolean.glados_privacy_mode", "on")
+    check("privacy: cat sensor off", await until(lambda: cat() == "off", 5))
+    await show(A)
+    await H.set_state("input_boolean.glados_privacy_mode", "off")
+    check("a person isn't a cat", await until(lambda: cat() == "no", 15) and not await until(lambda: cat() == "yes", 5))
+    await show(CAT)
+    check("cat back: second event", await until(lambda: len(cat_events()) == 2, 20))
+    await H.set_state("input_boolean.glados_cat_greetings", "off")
+    check("cat switch off", await until(lambda: cat() == "off", 5))
 
     task.cancel()
     stop.set()

@@ -112,7 +112,7 @@ async def ws_handler(request):
             domain = t.split("/")[0]
             hid = "glados_" + m["name"].lower().replace("glados ", "").replace(" ", "_")
             HELPERS.setdefault(domain, []).append({"id": hid, **m})
-            init = m.get("initial")
+            init = m.get("initial", "unknown")
             if domain == "input_boolean":
                 init = "off"
             elif domain == "input_select":
@@ -383,6 +383,32 @@ async def main():
     SERVICES["esphome"] = {"glados_base_play_motion": {}}
     for b in [o for o in gc.get_objects() if isinstance(o, M.SpeechMotion)]:
         b._supported = None
+
+    # The cat: once by name, then not again within the gap, and nothing when off.
+    names = lambda ls, **k: {split_cues(x.format(**k))[0] for x in ls}  # noqa: E731
+    n = len(said())
+    await fire("glados_cat_seen", {"away_minutes": None})
+    await asyncio.sleep(2)
+    check("meets the cat", len(names(L.CAT_FIRST, cat="the cat", Cat="The cat", you="cat") & set(said()[n:])) == 1)
+    n = len(said())
+    await fire("glados_cat_seen", {"away_minutes": 20})
+    await asyncio.sleep(1)
+    check("no cat line within the gap", len(said()) == n)
+    import gc as _gc
+    from brain.features.cat import CatGreetings
+    cat_feature = next(o for o in _gc.get_objects() if isinstance(o, CatGreetings))
+    cat_feature.last -= 3 * 3600
+    await set_state("input_text.glados_cat_name", "Turret")
+    await fire("glados_cat_seen", {"away_minutes": 180})
+    await asyncio.sleep(2)
+    check("greets the cat by name", len(names(L.CAT, cat="Turret", Cat="Turret", you="Turret") & set(said()[n:])) == 1)
+    cat_feature.last -= 3 * 3600
+    n = len(said())
+    await handle_call("input_boolean", "turn_off", {}, {"entity_id": "input_boolean.glados_cat_greetings"})
+    await fire("glados_cat_seen", {"away_minutes": 180})
+    await asyncio.sleep(1)
+    check("cat switch off: silent", len(said()) == n)
+    check("cat gestures all exist", all(name_of(c) for b in L.CAT + L.CAT_FIRST for c in re.findall(r"\[(.*?)\]", b)))
 
     # WAV headers as HA sends them: real sizes, unknown as 0, unknown as 4 GB.
     from tests.speech_wav import fake_speech

@@ -17,6 +17,7 @@ from .body import Body
 from .features.announce import Announcements
 from .features.arrival import Arrival
 from .features.bootup import BootUp
+from .features.cat import CatGreetings
 from .features.faces import FaceGreetings
 from .features.moods import Moods
 from .features.printing import PrintSupervisor
@@ -78,6 +79,7 @@ async def main():
     Privacy(ha, body, settings, routines, timer)
     ActedReplies(ha, body, settings)
     BootUp(ha, body, settings)
+    CatGreetings(ha, body, settings)
     voice = TtsFilter(ha, body)
 
     stop = asyncio.Event()

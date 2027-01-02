@@ -49,6 +49,7 @@ PERFORMING = env("PERFORMING", "binary_sensor.office_glados_base_glados_performi
 # Face recognition (glados-vision): who she sees, and the event when someone appears.
 SEES = env("SEES", "sensor.glados_sees")
 PERSON_SEEN_EVENT = env("PERSON_SEEN_EVENT", "glados_person_seen")
+CAT_SEEN_EVENT = env("CAT_SEEN_EVENT", "glados_cat_seen")
 # Hooks in the eye firmware: last thing heard, and a switch that makes her
 # skip the Assist reply when a routine answers instead.
 HEARD = env("HEARD", "sensor.office_glados_eye_heard")

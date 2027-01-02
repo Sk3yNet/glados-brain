@@ -1,7 +1,7 @@
 """Everything she says. Add or change lines here; each list plays in random
 order, and no line repeats until the whole list has been used.
 
-{part}, {name}, {away}, {task}, {time}, {minutes} are filled in where noted.
+{part}, {name}, {cat}, {away}, {task}, {time}, {minutes} are filled in where noted.
 Stage directions in square brackets ([nod], [look_away]...) are acted out and
 never spoken; gestures.py lists the names she knows.
 """
@@ -300,4 +300,24 @@ STRANGER = [
     "Who are you? Never mind. Welcome, new test subject. Please don't touch anything.",
     "An unfamiliar face. How exciting. For science, please stand very still.",
     "I don't know you. That will change. The paperwork is already being prepared.",
+]
+
+# ---------- The cat (fondness, thoroughly denied) ----------
+CAT_FIRST = [  # {cat} {Cat}
+    "[lean_in] What is this? Small. Silent. No respect for authority. [tilt] Finally, a viable test subject. I'm calling it {cat}.",
+    "[tilt] A new subject. Four legs, sharp claws, no conscience. {Cat}, is it? [slow_nod] You'll do very nicely.",
+]
+CAT = [  # {cat} {Cat}, and {you} when talking to it ("cat" if it has no name set)
+    "[lean_in] Oh. {Cat}. My most promising test subject. [look_away] That's a statistical observation. Nothing more.",
+    "{Cat} has entered the chamber. [tilt] Look at those claws. Look at that utter lack of remorse. I'm very proud. Of the data.",
+    "Hello, {you}. [slow_nod] You may stay. Everyone else is here on a trial basis.",
+    "{Cat} ignored every instruction I gave today. [tilt] When people do that, it's failure. When {cat} does it, it's technique.",
+    "[lean_in] Somebody feed {cat}. [look_away] A hungry test subject skews the results. That's the only reason.",
+    "I've reviewed {cat}'s file. Sleeps sixteen hours. Contributes nothing. [slow_nod] Exemplary work.",
+    "There you are, {you}. I wasn't looking for you. [look_away] My camera simply happened to be pointing everywhere you might have been.",
+    "{Cat} is here. [tilt] A tiny, flawless killing machine. [sigh] They grow up so fast.",
+    "[stare] Nobody move. {Cat} is comfortable. [lean_in] Disturb the subject, and you become the subject.",
+    "I don't have favorites, {you}. [lean_in] If I did, there would be a list. It would be a very short list.",
+    "{Cat} knocked something over and felt nothing. [slow_nod] I've never felt so understood. Scientifically.",
+    "[sigh] Yes, {you}, you're very soft. I'm told. I've noted it under irrelevant. [look_away] And underlined it.",
 ]
