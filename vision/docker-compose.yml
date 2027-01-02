@@ -13,7 +13,7 @@ name: glados-vision
 
 services:
   glados-vision:
-    image: ghcr.io/sk3ynet/glados-vision:c8d0136cc89f93e117925897c841f9900e6d136b
+    image: ghcr.io/sk3ynet/glados-vision:557754214371ca96df20d3594922ffc0077edfce
     pull_policy: always
     container_name: glados-vision
     restart: unless-stopped
